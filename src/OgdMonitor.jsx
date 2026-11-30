@@ -14,7 +14,7 @@ import Incidents from './Incidents';
  * Shows how up to date the MeteoSwiss OGD collections are on the FSDI STAC API.
  *   - Current status: queried live from the browser on load and every `refreshMinutes`.
  *   - History (72 h strips, 30-day average): deployed with the page (data/); .github/workflows/status.yml
- *     runs the check every 30 minutes and keeps the history on the branch `monitor-data`.
+ *     runs the check every 15 minutes and keeps the history on the branch `monitor-data`.
  * Intervals and thresholds come from config.json (shared with the workflow).
  *
  * Usage:
@@ -29,7 +29,7 @@ const docUrl = (doc, locale) => `${DOCS}${locale === 'en' ? '' : '/' + locale}${
 const GOAL = 0.95;
 // The page rates at the current time, which advances every TICK_MS even when no query returns.
 const TICK_MS = 30e3;
-// The latest scheduled check counts for this long (it runs every 30 minutes); also the limit after
+// The latest scheduled check counts for this long (it runs every 15 minutes; GitHub may delay scheduled runs); also the limit after
 // which the page says that the scheduled check has stopped.
 const CHECK_MAX_MS = 60 * 60e3;
 const KNOWN = ['ok', 'warn', 'bad'];
@@ -42,6 +42,48 @@ function groupFromHash() {
   if (h.startsWith('group-')) return [h.slice(6)];
   const item = config.items.find((c) => `monitor-${c.key}` === h);
   return item ? [item.group] : [];
+}
+
+// Availability in percent with two decimals, rounded down (100 % only without any downtime)
+function fmtPct2(v, t) {
+  const n = (Math.floor(v * 100) / 100).toLocaleString(t.intl, {minimumFractionDigits: 2, maximumFractionDigits: 2});
+  return t.intl === 'en-GB' ? `${n}%` : `${n}\u00a0%`;
+}
+
+// Availability of each dataset over 30 days: share of time up to date and downloadable,
+// downtime and incidents, against its target (computed in scripts/ogd_monitor.py)
+function Availability({rows, name, locale, t}) {
+  if (!rows.length) return null;
+  // targets follow in Q1 2027 (config availability_target_pct); until then no column and no colours
+  const withTarget = rows.some((r) => r.avail.target_pct !== undefined);
+  const cls = (a) => (a.target_pct === undefined ? '' : a.meets_target ? styles.vOk : a.available_pct >= a.target_pct - 2 ? styles.vWarn : styles.vBad);
+  const cols = withTarget ? t.availCols : t.availCols.slice(0, -1);
+  const pct = (v) => fmtPct2(v, t);
+  return (
+    <div className={styles.section} id="availability">
+      <p className={styles.h2}>{t.availTitle}</p>
+      <p className={`${styles.small} ${styles.sub2}`}>{t.availSub}</p>
+      <div className={styles.tableWrap}>
+        <table className={styles.availTable}>
+          <thead>
+            <tr>{cols.map((h, i) => <th key={i} className={[i && styles.num, i === 2 && styles.optional].filter(Boolean).join(' ') || undefined}>{h}</th>)}</tr>
+          </thead>
+          <tbody>
+            {rows.map(({c, avail: a}) => (
+              <tr key={c.key}>
+                <td>{c.doc ? <a href={docUrl(c.doc, locale)}>{name(c)}</a> : name(c)}</td>
+                <td className={`${styles.num} ${cls(a)}`}>{pct(a.available_pct)}</td>
+                <td className={`${styles.num} ${styles.optional}`}>{pct(a.available_incl_delayed_pct)}</td>
+                <td className={styles.num}>{fmtAge(a.downtime_min, t)}</td>
+                <td className={styles.num}>{a.incidents}</td>
+                {withTarget && <td className={styles.num}>{a.target_pct === undefined ? '–' : pct(a.target_pct)}</td>}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  );
 }
 
 export default function OgdMonitor({locale = 'en', dataUrl = DEFAULT_DATA_URL, refreshMinutes = 5}) {
@@ -125,13 +167,20 @@ export default function OgdMonitor({locale = 'en', dataUrl = DEFAULT_DATA_URL, r
       const res = currentStatus(c, now, live[c.key], latest, {liveMaxMs, checkMaxMs: CHECK_MAX_MS});
       let cls = res.cls;
       // The browser only reads the catalog; whether the newest file can actually be downloaded is
-      // tested by the scheduled check (every 30 min). A failed test from the last hour makes the
+      // tested by the scheduled check (every 15 min). A failed test from the last hour makes the
       // dataset down, even if the catalog looks fresh.
       const access = latest && latest.access;
       const recent = latest && now - new Date(latest.checked) < CHECK_MAX_MS;
       const noAccess = access && !access.ok && recent && ['ok', 'warn'].includes(cls) ? {...access, checked: new Date(latest.checked)} : null;
       if (noAccess) cls = 'bad';
-      return {c, m: res.m, value: res.value, stalled: res.stalled, cls, noAccess, source: res.source, at: res.at};
+      // forecast models: the scheduled check also counts the files of the newest model run; gaps
+      // found in the last hour make an up-to-date dataset delayed
+      const runGaps = c.run_check && latest && recent && latest.run_complete === false && latest.run_ref
+        ? {ref: new Date(latest.run_ref), files: latest.run_files, expected: latest.run_files_expected, checked: new Date(latest.checked)} : null;
+      if (runGaps && cls === 'ok') cls = 'warn';
+      // availability over 30 days, computed by the scheduled check from the history
+      const avail = latest && latest.availability;
+      return {c, m: res.m, value: res.value, stalled: res.stalled, cls, noAccess, runGaps, source: res.source, at: res.at, avail};
     });
   }, [now, live, history, liveMaxMs]);
 
@@ -179,12 +228,14 @@ export default function OgdMonitor({locale = 'en', dataUrl = DEFAULT_DATA_URL, r
   const hist = history || {summary: [], items: []};
   const incidents = (history && history.incidents) || [];
   const byKey = Object.fromEntries(rows.map((r) => [r.c.key, r]));
-  const sumRt = hist.summary.reduce((s, h) => s + h.realtime_ok, 0);
-  const totRt = hist.summary.reduce((s, h) => s + h.realtime_total, 0);
+  // the history covers up to 35 days (for the monthly archive); the average is over the last 30
+  const summary30 = hist.summary.filter((h) => now - new Date(h.checked) < 30 * 864e5);
+  const sumRt = summary30.reduce((s, h) => s + h.realtime_ok, 0);
+  const totRt = summary30.reduce((s, h) => s + h.realtime_total, 0);
   const avg30 = totRt ? sumRt / totRt : null;
   const allChecks = [...hist.summary.map((h) => +new Date(h.checked))];
   const firstEver = allChecks.length ? new Date(Math.min(...allChecks)) : now;
-  // the scheduled check runs every 30 minutes: say so when it has stopped (e.g. workflow disabled)
+  // the scheduled check runs every 15 minutes: say so when it has stopped (e.g. workflow disabled)
   const lastCheck = allChecks.length ? new Date(Math.max(...allChecks)) : null;
   const checkOverdue = history && lastCheck && now - lastCheck > CHECK_MAX_MS;
 
@@ -249,7 +300,8 @@ export default function OgdMonitor({locale = 'en', dataUrl = DEFAULT_DATA_URL, r
           ? <p className={styles.pending}>{t.pending}</p>
           : <Strip checks={itemChecks(r)} end={now} firstEver={firstEver} t={t}
               incidents={incidents.filter((x) => x.datasets.some((d) => d.key === r.c.key))} />}
-        <p className={styles.statLine}>{segments(r.c.collection.replace('ch.meteoschweiz.', '') + ' · ' + (r.c.metric === 'latency'
+        <p className={styles.statLine}>{segments(r.c.collection.replace('ch.meteoschweiz.', '')
+          + (r.avail && r.c.show_availability ? ` · ${t.availSeg(fmtPct2(r.avail.available_pct, t))}` : '') + ' · ' + (r.c.metric === 'latency'
           ? t.metaLat(fmtAge(r.c.ok_max_min, t), fmtTime(r.m.ref, t))
             + (r.m.run ? ` · ${r.m.run.complete ? t.allParams(r.m.run.expected) : t.someParams(r.m.run.files, r.m.run.expected)}` : '')
             + (r.stalled ? ` · ${t.noNewData}` : '')
@@ -257,7 +309,8 @@ export default function OgdMonitor({locale = 'en', dataUrl = DEFAULT_DATA_URL, r
           : t.metaAge(fmtAge(r.c.ok_max_min, t), t.interval[r.c.interval])
             // the absolute time only where «published … ago» is long ago
             + (r.value >= 1440 && r.m.updated ? ` · ${t.lastPub(fmtTime(r.m.updated, t))}` : '')
-            + (r.m.modelRun ? ` · ${t.modelRun(fmtTime(r.m.modelRun, t))}` : ''))
+            + (r.m.modelRun ? ` · ${t.modelRun(fmtTime(r.m.modelRun, t))}` : '')
+            + (r.runGaps ? ` · ${t.runGaps(fmtClock(r.runGaps.ref, t), r.runGaps.files, r.runGaps.expected)} (${t.check} ${fmtClock(r.runGaps.checked, t)})` : ''))
           + (r.noAccess ? ` · ${t.notDownloadable(r.noAccess.host, r.noAccess.error || `HTTP ${r.noAccess.http_status}`)} (${t.check} ${fmtClock(r.noAccess.checked, t)})` : '')
           + (r.c.season ? ` · ${t.pauseInfo}` : '')
           // the source per dataset only where it differs from the headline (some live, this one not)
@@ -381,7 +434,7 @@ export default function OgdMonitor({locale = 'en', dataUrl = DEFAULT_DATA_URL, r
           <div className={styles.stat}>
             <span className={styles.statLabel}>{t.kpiAvg}</span>
             <span className={`${styles.statValue} ${pctCls(avg30, 0.8)}`}>{fmtPct(avg30, t)}</span>
-            <span className={styles.small}>{t.kpiAvgSub(hist.summary.length)}</span>
+            <span className={styles.small}>{t.kpiAvgSub(summary30.length)}</span>
           </div>
           <div className={styles.stat}>
             <span className={styles.statLabel}>{t.kpiAll}</span>
@@ -390,6 +443,8 @@ export default function OgdMonitor({locale = 'en', dataUrl = DEFAULT_DATA_URL, r
           </div>
         </div>
       </div>
+
+      <Availability rows={rows.filter((r) => r.avail && r.c.show_availability)} name={name} locale={locale} t={t} />
 
       <details className={styles.details}>
         <summary>{t.staticTitle}</summary>

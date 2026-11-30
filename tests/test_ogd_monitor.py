@@ -389,3 +389,140 @@ class ApplyCorrections(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class Availability(unittest.TestCase):
+    CFG = {"items": [dict(LAT, realtime=True), dict(AGE)]}
+
+    def test_time_weighted_with_gap_and_target(self):
+        now = t("2026-11-30T12:00")
+        items = [
+            {"key": "l", "checked": "2026-11-30T08:00:00Z", "status": "ok"},
+            {"key": "l", "checked": "2026-11-30T08:30:00Z", "status": "bad"},
+            {"key": "l", "checked": "2026-11-30T09:00:00Z", "status": "warn"},
+            {"key": "l", "checked": "2026-11-30T09:30:00Z", "status": "ok"},
+            # 2 h gap: 60 min count, 60 min unknown
+            {"key": "l", "checked": "2026-11-30T11:30:00Z", "status": "ok"},
+        ]
+        incidents = [{"start": "2026-11-30T08:30:00Z", "datasets": [{"key": "l"}]}]
+        a = m.availability(self.CFG, items, incidents, now)["l"]
+        # ok 30 + 60 + 30 = 120, warn 30, bad 30 of 180 observed minutes
+        # rounded down: 66.666… % -> 66.66 %
+        self.assertEqual(a["available_pct"], 66.66)
+        self.assertEqual(a["available_incl_delayed_pct"], 83.33)
+        self.assertEqual(a["downtime_min"], 30)
+        self.assertEqual(a["unknown_h"], 1.0)
+        self.assertEqual(a["incidents"], 1)
+        self.assertNotIn("target_pct", a)  # no targets set yet
+
+    def test_pause_and_old_checks_left_out(self):
+        now = t("2026-11-30T12:00")
+        items = [
+            {"key": "a", "checked": "2026-10-01T00:00:00Z", "status": "bad"},
+            {"key": "a", "checked": "2026-11-30T11:00:00Z", "status": "pause"},
+            {"key": "a", "checked": "2026-11-30T11:30:00Z", "status": "ok"},
+        ]
+        a = m.availability(self.CFG, items, [], now)["a"]
+        self.assertEqual(a["available_pct"], 100.0)
+
+    def test_target_only_where_configured(self):
+        cfg = {"items": [dict(AGE, availability_target_pct=99.5)]}
+        items = [{"key": "a", "checked": "2026-11-30T11:00:00Z", "status": "ok"}]
+        a = m.availability(cfg, items, [], t("2026-11-30T12:00"))["a"]
+        self.assertEqual(a["target_pct"], 99.5)
+        self.assertTrue(a["meets_target"])
+
+
+class MonthlyArchive(unittest.TestCase):
+    CFG = {"items": [dict(AGE, show_availability=True)]}
+
+    def items(self):
+        return [
+            {"key": "a", "checked": "2026-10-31T23:00:00Z", "status": "bad"},  # previous month: left out
+            {"key": "a", "checked": "2026-11-10T10:00:00Z", "status": "ok"},
+            {"key": "a", "checked": "2026-11-10T10:30:00Z", "status": "bad"},
+            {"key": "a", "checked": "2026-11-10T11:00:00Z", "status": "ok"},
+            {"key": "a", "checked": "2026-11-30T23:30:00Z", "status": "ok"},   # counts until month end only
+            {"key": "a", "checked": "2026-12-01T00:07:00Z", "status": "bad"},  # next month: left out
+        ]
+
+    def test_previous_month_written_once(self):
+        import gzip, tempfile
+        incidents = [{"start": "2026-11-10T10:30:00Z", "datasets": [{"key": "a"}]},
+                     {"start": "2026-12-01T00:07:00Z", "datasets": [{"key": "a"}]}]
+        history = [{"checked": "2026-11-10T10:00:00Z"}, {"checked": "2026-12-01T00:07:00Z"}]
+        with tempfile.TemporaryDirectory() as d:
+            now = t("2026-12-01T00:07")
+            path = m.archive_month(self.CFG, history, self.items(), incidents, now, d)
+            self.assertTrue(path.endswith("availability/2026-11.json"))
+            doc = json.load(open(path))
+            self.assertEqual((doc["month"], doc["start"], doc["end"]), ("2026-11", "2026-11-01T00:00:00Z", "2026-12-01T00:00:00Z"))
+            self.assertFalse(doc["complete"])  # monitoring started on 10 November
+            a = doc["datasets"]["a"]
+            # ok 30 + 60 + 30 (last check until month end), bad 30
+            self.assertEqual(a["downtime_min"], 30)
+            self.assertEqual(a["available_pct"], 80.0)
+            self.assertEqual(a["days"], 30)
+            self.assertEqual(a["incidents"], 1)
+            self.assertEqual([x["start"] for x in doc["incidents"]], ["2026-11-10T10:30:00Z"])
+            raw = json.loads(gzip.open(os.path.join(d, "history", "2026-11.json.gz")).read())
+            self.assertEqual(len(raw["history_items"]), 4)
+            self.assertEqual(len(raw["history"]), 1)
+            # second run of the month: nothing overwritten
+            self.assertIsNone(m.archive_month(self.CFG, history, [], [], t("2026-12-01T00:37"), d))
+
+    def test_complete_month(self):
+        import tempfile
+        items = [{"key": "a", "checked": "2026-11-01T00:07:00Z", "status": "ok"}]
+        with tempfile.TemporaryDirectory() as d:
+            doc = json.load(open(m.archive_month(self.CFG, [], items, [], t("2026-12-01T00:07"), d)))
+            self.assertTrue(doc["complete"])
+
+    def test_nothing_without_checks_of_the_month(self):
+        import tempfile
+        with tempfile.TemporaryDirectory() as d:
+            self.assertIsNone(m.archive_month(self.CFG, [], [], [], t("2026-12-01T00:07"), d))
+
+
+class RunCompleteness(unittest.TestCase):
+    CFG = {"key": "icon", "collection": "c", "run_check": {
+        "interval_min": 180, "last_horizon": "P1DT09H00M00S", "last_horizon_by_hour": {"3": "P1DT21H00M00S"},
+        "complete_max_min": 180, "complete_max_min_by_hour": {"3": 210}}}
+
+    def run_(self, counts, ref, now):
+        count = lambda r, h: counts.get((m.iso(r), h), 0)
+        return m.run_completeness(None, self.CFG, t(ref), t(now), count=count)
+
+    def test_complete(self):
+        counts = {("2026-11-30T06:00:00Z", "P0DT00H00M00S"): 200, ("2026-11-30T06:00:00Z", "P1DT09H00M00S"): 200,
+                  ("2026-11-30T03:00:00Z", "P1DT21H00M00S"): 200}  # 03 UTC run: longer horizon
+        r = self.run_(counts, "2026-11-30T06:00", "2026-11-30T09:00")
+        self.assertEqual((r["ref"], r["files"], r["expected"], r["complete"]), ("2026-11-30T06:00:00Z", 200, 200, True))
+
+    def test_in_progress_rates_previous_run(self):
+        counts = {("2026-11-30T09:00:00Z", "P0DT00H00M00S"): 120, ("2026-11-30T09:00:00Z", "P1DT09H00M00S"): 0,
+                  ("2026-11-30T06:00:00Z", "P1DT09H00M00S"): 200}
+        r = self.run_(counts, "2026-11-30T09:00", "2026-11-30T10:30")
+        self.assertEqual((r["ref"], r["complete"]), ("2026-11-30T06:00:00Z", True))
+
+    def test_gaps_after_publication_time(self):
+        counts = {("2026-11-30T06:00:00Z", "P0DT00H00M00S"): 200, ("2026-11-30T06:00:00Z", "P1DT09H00M00S"): 150,
+                  ("2026-11-30T03:00:00Z", "P1DT21H00M00S"): 200}
+        r = self.run_(counts, "2026-11-30T06:00", "2026-11-30T09:30")
+        self.assertEqual((r["ref"], r["files"], r["expected"], r["complete"]), ("2026-11-30T06:00:00Z", 150, 200, False))
+
+    def test_nothing_found(self):
+        self.assertIsNone(self.run_({}, "2026-11-30T06:00", "2026-11-30T09:30"))
+
+    def test_gaps_make_up_to_date_model_delayed(self):
+        c = {"key": "icon", "collection": "c", "group": "E", "metric": "age", "ok_max_min": 240, "warn_max_min": 480,
+             "run_check": self.CFG["run_check"]}
+        now = t("2026-11-30T09:30")
+        run = {"ref": "2026-11-30T06:00:00Z", "files": 150, "expected": 200, "complete": False}
+        with mock.patch.object(m, "measure_item", return_value={"updated": t("2026-11-30T08:00"), "run": run,
+                                                              "model_run": "2026-11-30T06:00:00Z"}), \
+             mock.patch.object(m, "newest_access", return_value={"ok": True, "host": "h", "http_status": 206}):
+            row, _ = m.check_item("api", c, now)
+        self.assertEqual(row["status"], "warn")
+        self.assertEqual((row["reason"], row["detail"]), ("run_incomplete", "150/200"))
+        self.assertEqual(row["run_ref"], "2026-11-30T06:00:00Z")

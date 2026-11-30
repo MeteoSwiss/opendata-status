@@ -346,3 +346,18 @@
 
 /* marks the real-time datasets (they count towards the 95 % target) */
 .tag { display: inline-block; margin-left: 8px; padding: 0 6px; border: 1px solid var(--m-line); border-radius: 3px; font-size: 12px; font-weight: 500; line-height: 18px; color: var(--m-muted); vertical-align: 1px; }
+
+/* availability table */
+.availTable { width: 100%; border-collapse: collapse; }
+.availTable th, .availTable td { padding: 6px 10px 6px 0; border-bottom: 1px solid var(--m-line); text-align: left; vertical-align: baseline; }
+.availTable .num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.availTable .vOk { color: var(--m-green-text); font-weight: 600; }
+.availTable .vWarn { color: var(--m-amber-text); font-weight: 600; }
+.availTable .vBad { color: var(--m-red); font-weight: 600; }
+@media (max-width: 650px) {
+  /* on phones without «incl. delayed», so that the table fits the width */
+  .availTable .optional { display: none; }
+  .availTable th, .availTable td { padding-right: 8px; font-size: 13px; }
+  .availTable .num { white-space: normal; }
+  .availTable td:first-child { hyphens: auto; overflow-wrap: anywhere; }
+}

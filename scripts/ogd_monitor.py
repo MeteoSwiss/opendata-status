@@ -20,12 +20,19 @@ Reads the existing history files from <data-dir> (if present) and writes:
     incidents.json      incidents of the last 30 days (published as api/v1/incidents.json)
     history.json        one row per check: how many real-time / monitored items were up to date
     history_items.json  one row per check and monitored item: status and measured minutes
-History is kept for RETENTION_DAYS. Only the Python standard library is used.
+History is kept for RETENTION_DAYS (more than a month, so that a whole calendar month can be archived).
+
+With --archive <dir>, the first check of a month archives the previous calendar month there:
+    availability/YYYY-MM.json   availability per dataset and incidents of the month
+    history/YYYY-MM.json.gz     the raw checks of the month (history and history_items)
+Existing files are not overwritten. Only the Python standard library is used.
 """
 import argparse
 import datetime as dt
 import email.utils
+import gzip
 import json
+import math
 import os
 import re
 import sys
@@ -34,7 +41,7 @@ import urllib.error
 import urllib.parse
 import urllib.request
 
-RETENTION_DAYS = 30
+RETENTION_DAYS = 35
 TIMEOUT_S = 60
 FILES = "https://data.geo.admin.ch"
 UA = {"User-Agent": "MeteoSwiss-OGD-monitor"}
@@ -158,6 +165,53 @@ def select_run(runs, now, ok_max_min):
     return result(prev, True) if prev else result(newest, False)
 
 
+def count_files(api, collection, ref, horizon):
+    """Number of items of a model run (reference time) at one forecast horizon (all parameters,
+    control and perturbed). Follows the paging of the search."""
+    query = {"collections": [collection], "forecast:reference_datetime": iso(ref),
+             "forecast:horizon": horizon, "limit": 100}
+    n = 0
+    for _ in range(20):
+        req = urllib.request.Request(api.rstrip("/") + "/search", data=json.dumps(query).encode(),
+                                     headers={**UA, "Content-Type": "application/json"})
+        with urllib.request.urlopen(req, timeout=TIMEOUT_S) as r:
+            page = json.load(r)
+        n += len(page.get("features", []))
+        nxt = next((l for l in page.get("links", []) if l.get("rel") == "next"), None)
+        if not nxt or not page.get("features"):
+            break
+        query = {**query, **nxt.get("body", {})}
+    return n
+
+
+def run_completeness(api, item_cfg, newest_ref, now, count=None):
+    """Is the newest model run complete? For forecast models with the age metric (config run_check).
+
+    A run is complete when it has as many files at its last forecast horizon as there are parameters:
+    the files at horizon 0 of the run, or at the last horizon of the previous run, whichever is more.
+    Within complete_max_min after the reference time the newest run counts as still being published,
+    and the previous run is rated instead. Returns {"ref", "files", "expected", "complete"} or None
+    (nothing to rate, e.g. no files found at all)."""
+    spec = item_cfg["run_check"]
+    if not newest_ref:
+        return None
+    count = count or (lambda ref, horizon: count_files(api, item_cfg["collection"], ref, horizon))
+    by_hour = lambda key, ref: spec.get(key + "_by_hour", {}).get(str(ref.hour), spec[key])
+    last = lambda ref: by_hour("last_horizon", ref)
+    prev = newest_ref - dt.timedelta(minutes=spec["interval_min"])
+    files = count(newest_ref, last(newest_ref))
+    files_prev = count(prev, last(prev))
+    expected = max(count(newest_ref, "P0DT00H00M00S"), files_prev)
+    if not expected:
+        return None
+    if files >= expected:
+        return {"ref": iso(newest_ref), "files": files, "expected": expected, "complete": True}
+    if minutes(now, newest_ref) <= by_hour("complete_max_min", newest_ref):
+        # still being published: rate the previous run
+        return {"ref": iso(prev), "files": files_prev, "expected": expected, "complete": files_prev >= expected}
+    return {"ref": iso(newest_ref), "files": files, "expected": expected, "complete": False}
+
+
 def newest_file(api, item_cfg):
     """Download URL of the newest file of an item (None where the measurement already read a file)."""
     src = item_cfg.get("source", {})
@@ -209,6 +263,8 @@ def failure_reason(c, now, status, updated, ref, run, access, error):
     if error:
         return "check_failed", error
     if c["metric"] == "age":
+        if updated and run and not run["complete"] and status == "warn":
+            return "run_incomplete", f"{run['files']}/{run['expected']}"
         return ("no_new_data", None) if updated else ("no_data", None)
     if not ref:
         return "no_data", None
@@ -361,7 +417,7 @@ def build_incidents(cfg, history_items, now, join_min=60, api=None):
             "datasets": [{**{k: e[k] for k in ("key", "start", "end", "severity", "checks", "reasons", "details")},
                           **({"backfill": e["backfill"]} if e.get("backfill") else {})} for e in ds],
         })
-    return {"generated": iso(now), "check_interval_min": 30, "incidents": sorted(out, key=lambda i: i["start"], reverse=True)}
+    return {"generated": iso(now), "check_interval_min": 15, "incidents": sorted(out, key=lambda i: i["start"], reverse=True)}
 
 
 def parse_ref(s):
@@ -552,7 +608,110 @@ DOCS = "https://opendatadocs.meteoswiss.ch"
 API_VERSION = 1
 
 
-def api_status(cfg, rows, history, history_items, now, checked):
+def availability(cfg, history_items, incidents, now, days=30, cap_min=60, start=None):
+    """Time-based availability per rated dataset over the last `days` days (or from `start` to `now`).
+
+    Each check stands for the time until the next check, at most `cap_min` minutes; longer gaps
+    (the scheduled check did not run) count as unknown, not as available. Winter break and
+    suspension are left out. available = time up to date / observed time; incl. delayed also counts
+    delayed time. Targets are not set yet (planned for Q1 2027 from the measured values); an item
+    with `availability_target_pct` gets target_pct and meets_target."""
+    if start is None:
+        start = now - dt.timedelta(days=days)
+    else:
+        days = round((now - start).total_seconds() / 86400)
+    by_key = {}
+    for r in history_items:
+        if r["status"] in ("ok", "warn", "bad", "pause"):
+            ts = parse_iso(r["checked"])
+            if start <= ts < now:
+                by_key.setdefault(r["key"], []).append((ts, r["status"]))
+    out = {}
+    for c in cfg["items"]:
+        if c.get("ok_max_min") is None or c["key"] not in by_key:
+            continue
+        checks = sorted(by_key[c["key"]])
+        mins = {"ok": 0.0, "warn": 0.0, "bad": 0.0, "pause": 0.0, "unknown": 0.0}
+        for i, (ts, status) in enumerate(checks):
+            span = minutes(checks[i + 1][0] if i + 1 < len(checks) else now, ts)
+            mins[status] += min(span, cap_min)
+            mins["unknown"] += max(0.0, span - cap_min)
+        observed = mins["ok"] + mins["warn"] + mins["bad"]
+        if not observed:
+            continue
+        target = c.get("availability_target_pct")
+        # rounded down, so that 100 % means no downtime at all
+        floor2 = lambda v: math.floor(v * 100) / 100
+        pct = floor2(100 * mins["ok"] / observed)
+        out[c["key"]] = {
+            "days": days,
+            "since": iso(checks[0][0]),
+            "observed_h": round(observed / 60, 1),
+            "available_pct": pct,
+            "available_incl_delayed_pct": floor2(100 * (mins["ok"] + mins["warn"]) / observed),
+            "downtime_min": round(mins["bad"]),
+            "delayed_min": round(mins["warn"]),
+            "unknown_h": round(mins["unknown"] / 60, 1),
+            "incidents": sum(1 for x in incidents
+                             if start <= parse_iso(x["start"]) < now and any(d["key"] == c["key"] for d in x["datasets"])),
+            **({"target_pct": target, "meets_target": pct >= target} if target is not None else {}),
+        }
+    return out
+
+
+def month_start(t):
+    return t.replace(day=1, hour=0, minute=0, second=0, microsecond=0)
+
+
+def archive_month(cfg, history, history_items, incidents, now, archive_dir, cap_min=60):
+    """Archive the previous calendar month (UTC) once, for later analysis.
+
+    Writes availability/YYYY-MM.json (availability per rated dataset, computed as on the page but for
+    the calendar month, and the incidents that started in it) and history/YYYY-MM.json.gz (the raw
+    checks). Does nothing if the file exists or the history holds no check of that month. `complete`
+    is false if the history does not reach back to the start of the month (e.g. monitoring started
+    later or the history was shorter). Returns the path written, or None."""
+    end = month_start(now)
+    start = month_start(end - dt.timedelta(days=1))
+    name = start.strftime("%Y-%m")
+    path = os.path.join(archive_dir, "availability", name + ".json")
+    if os.path.exists(path):
+        return None
+    in_month = lambda r: start <= parse_iso(r["checked"]) < end
+    items = [r for r in history_items if in_month(r)]
+    if not items:
+        return None
+    checks = sorted({r["checked"] for r in items})
+    avail = availability(cfg, items, incidents, end, cap_min=cap_min, start=start)
+    doc = {
+        "month": name,
+        "start": iso(start),
+        "end": iso(end),
+        "generated": iso(now),
+        "first_check": checks[0],
+        "last_check": checks[-1],
+        "checks": len(checks),
+        "complete": parse_iso(checks[0]) <= start + dt.timedelta(minutes=cap_min),
+        "method": "time-weighted: each check counts until the next one, at most %d min; longer gaps are "
+                  "unknown; winter break and suspension left out; percentages rounded down" % cap_min,
+        "datasets": {c["key"]: {"name": c.get("name"), "group": c.get("group"), "collection": c.get("collection"),
+                                "realtime": bool(c.get("realtime")), "show_availability": bool(c.get("show_availability")),
+                                **avail[c["key"]]}
+                     for c in cfg["items"] if c["key"] in avail},
+        "incidents": sorted((x for x in incidents if start <= parse_iso(x["start"]) < end), key=lambda x: x["start"]),
+    }
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    with open(path, "w", encoding="utf-8") as f:
+        json.dump(doc, f, ensure_ascii=False, indent=1)
+    raw = {"month": name, "history": [r for r in history if in_month(r)], "history_items": items}
+    os.makedirs(os.path.join(archive_dir, "history"), exist_ok=True)
+    with open(os.path.join(archive_dir, "history", name + ".json.gz"), "wb") as f:
+        with gzip.GzipFile(filename=name + ".json", mode="wb", fileobj=f, mtime=0) as g:
+            g.write(json.dumps(raw, ensure_ascii=False, separators=(",", ":")).encode("utf-8"))
+    return path
+
+
+def api_status(cfg, rows, history, history_items, now, checked, avail=None):
     """Public status document (api/v1/status.json): the latest check with names, links and targets,
     plus the share of checks with status ok per item over the last 24 hours and 30 days."""
     by_key = {c["key"]: c for c in cfg["items"]}
@@ -589,6 +748,8 @@ def api_status(cfg, rows, history, history_items, now, checked):
             "ok_share_24h_pct": share(c["key"], 24) if rated else None,
             "ok_share_30d_pct": share(c["key"], 24 * 30) if rated else None,
         }
+        if (avail or {}).get(c["key"]):
+            item["availability_30d"] = avail[c["key"]]
         if r.get("model_run"):
             item["model_run"] = r["model_run"]
         if r.get("access"):
@@ -639,6 +800,11 @@ def measure_item(api, c, now):
             m["updated"] = parse_iso(f["properties"]["updated"]) if f else None
             # forecast models: the run the newest files belong to
             m["model_run"] = (f or {}).get("properties", {}).get("forecast:reference_datetime")
+            if c.get("run_check") and m["model_run"]:
+                try:
+                    m["run"] = run_completeness(api, c, parse_iso(m["model_run"]), now)
+                except Exception as e:  # the age is rated without it
+                    print(f"warning: {c['key']}: run check: {e}", file=sys.stderr)
     elif c["source"]["kind"] == "asset_name":
         m["ref"], m["available"], m["run"] = latency_from_assets(api, c, now)
     elif c["source"]["kind"] == "station_now_csv":
@@ -669,6 +835,9 @@ def check_item(api, c, now):
     updated, ref, available = m.get("updated"), m.get("ref"), m.get("available")
     run, coverage, model_run = m.get("run"), m.get("coverage"), m.get("model_run")
     status, value = classify(c, now, updated, ref, available)
+    # forecast models: up to date, but the model run has gaps (parameters missing at its last horizon)
+    if c["metric"] == "age" and run and not run["complete"] and status == "ok":
+        status = "warn"
 
     # can users actually download the newest file? (catalog entries alone say nothing about storage)
     access = None
@@ -687,6 +856,7 @@ def check_item(api, c, now):
            "updated": iso(updated), "ref_time": iso(ref), "available": iso(available),
            "value_min": value, "status": status, "checked": iso(now),
            **({"run_files": run["files"], "run_files_expected": run["expected"], "run_complete": run["complete"]} if run else {}),
+           **({"run_ref": run["ref"]} if run and run.get("ref") else {}),
            **({"stations_total": coverage["total"], "stations_ok": coverage["ok"], "stations_stale": coverage["stale"]} if coverage else {}),
            **({"model_run": model_run} if model_run else {}),
            **({"access": access} if access else {}),
@@ -708,6 +878,8 @@ def main():
     ap.add_argument("--data", required=True)
     ap.add_argument("--corrections", help="JSON file with corrected history entries "
                     "(default: corrections.json next to the config, if present)")
+    ap.add_argument("--archive", help="directory for the monthly archive (availability and raw checks "
+                    "of the previous calendar month, written once at the first check of a month)")
     args = ap.parse_args()
 
     with open(args.config, encoding="utf-8") as f:
@@ -752,9 +924,21 @@ def main():
         with open(os.path.join(args.data, name), "w", encoding="utf-8") as f:
             json.dump(data, f, ensure_ascii=False, **({"separators": (",", ":")} if compact else {"indent": 1}))
 
+    incidents = build_incidents(cfg, history_items, now, api=api)
+    avail = availability(cfg, history_items, incidents["incidents"], now)
+    for row in rows:
+        if row["key"] in avail:
+            row["availability"] = avail[row["key"]]
     dump("status.json", rows)
-    dump("api-status.json", api_status(cfg, rows, history, history_items, now, checked))
-    dump("incidents.json", build_incidents(cfg, history_items, now, api=api))
+    dump("api-status.json", api_status(cfg, rows, history, history_items, now, checked, avail))
+    # the history covers more than 30 days (for the monthly archive); the public list stays at 30 days
+    since = now - dt.timedelta(days=30)
+    dump("incidents.json", {**incidents, "incidents": [x for x in incidents["incidents"]
+                                                       if x["ongoing"] or parse_iso(x["end"]) >= since]})
+    if args.archive:
+        written = archive_month(cfg, history, history_items, incidents["incidents"], now, args.archive)
+        if written:
+            print(f"archived {written}")
     dump("history.json", history)
     dump("history_items.json", history_items, compact=True)
     print(f"{checked}: real-time up to date {counts['realtime_ok']}/{counts['realtime_total']}, "
