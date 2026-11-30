@@ -1,16 +1,20 @@
 name: Open Data Status
 
-# Every 30 minutes: checks how up to date the MeteoSwiss OGD collections are on the FSDI
+# Every 15 minutes: checks how up to date the MeteoSwiss OGD collections are on the FSDI
 # STAC API, keeps the history on the branch `monitor-data` and deploys the page together
 # with the fresh data to GitHub Pages. Also runs on every push to main and by hand.
 #
 # The branch `monitor-data` is rewritten as a single commit on every run (force push),
 # so its git history does not grow. Do not protect this branch.
 # On the very first run (branch missing) the history starts from the files in seed/.
+#
+# Monthly archive on the branch `monitor-archive`: the first check of a month adds the availability
+# and the raw checks of the previous calendar month (availability/YYYY-MM.json, history/YYYY-MM.json.gz).
+# This branch is never force-pushed, its history grows by one commit per month. Do not delete it.
 
 on:
   schedule:
-    - cron: "7,37 * * * *"
+    - cron: "7,22,37,52 * * * *"
   push:
     branches: [main]
   workflow_dispatch:
@@ -44,6 +48,12 @@ jobs:
             echo "No branch monitor-data yet: starting from seed/"
             cp seed/history.json seed/history_items.json data/
           fi
+          if git ls-remote --exit-code --heads "$REPO_URL" monitor-archive > /dev/null; then
+            git clone -q --branch monitor-archive "$REPO_URL" archive
+          else
+            echo "No branch monitor-archive yet: it is created with the first archived month"
+            mkdir archive && git -C archive init -q -b monitor-archive
+          fi
 
 # the rating rules exist in Python (check, history) and JavaScript (live status in the
 # browser); both run the shared cases in tests/cases.json
@@ -53,7 +63,7 @@ jobs:
           node --test tests/cases.test.mjs tests/stac.test.mjs
       
       - name: Run check
-        run: python3 scripts/ogd_monitor.py --config config.json --data data
+        run: python3 scripts/ogd_monitor.py --config config.json --data data --archive archive
 
       - name: Publish history to branch monitor-data
         working-directory: data
@@ -69,6 +79,23 @@ jobs:
           git commit -q -m "Open Data Status check $(date -u +%Y-%m-%dT%H:%M:%SZ)"
           git push -q --force "$REPO_URL" monitor-data
           rm -rf .git README.md
+
+      - name: Publish monthly archive to branch monitor-archive
+        working-directory: archive
+        run: |
+          [ -f README.md ] || cat > README.md <<'TXT'
+          Monthly archive of Open Data Status, written automatically by .github/workflows/status.yml
+          on main at the first check of each month. Do not edit by hand.
+
+          availability/YYYY-MM.json   availability per dataset and incidents of the calendar month (UTC)
+          history/YYYY-MM.json.gz     raw checks of the month (history and history_items)
+          TXT
+          git add -A
+          if git diff --cached --quiet; then echo "Nothing new to archive"; exit 0; fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -q -m "Archive $(ls availability | tail -1 | sed 's/.json$//')"
+          git push -q "$REPO_URL" monitor-archive
 
       - uses: actions/setup-node@v7
         with:
