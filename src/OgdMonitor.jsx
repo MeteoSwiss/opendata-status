@@ -4,7 +4,7 @@ import strings from './strings';
 import styles from './styles.module.css';
 import {currentStatus} from './rules.mjs';
 import {fetchJson, measureWithDeadline} from './stac.mjs';
-import {fmtAge, fmtClock, fmtPct, fmtTime, segments} from './format';
+import {fmtAge, fmtClock, fmtTime, segments} from './format';
 import Strip from './Strip';
 import Incidents from './Incidents';
 
@@ -26,7 +26,6 @@ const DEFAULT_DATA_URL = './data';
 const DOCS = 'https://opendatadocs.meteoswiss.ch';
 // Link to the documentation page in the same language (English has no prefix)
 const docUrl = (doc, locale) => `${DOCS}${locale === 'en' ? '' : '/' + locale}${doc}`;
-const GOAL = 0.95;
 // The page rates at the current time, which advances every TICK_MS even when no query returns.
 const TICK_MS = 30e3;
 // The latest scheduled check counts for this long (it runs every 15 minutes; GitHub may delay scheduled runs); also the limit after
@@ -66,15 +65,16 @@ function Availability({rows, name, locale, t}) {
       <div className={styles.tableWrap}>
         <table className={styles.availTable}>
           <thead>
-            <tr>{cols.map((h, i) => <th key={i} className={[i && styles.num, i === 2 && styles.optional].filter(Boolean).join(' ') || undefined}>{h}</th>)}</tr>
+            <tr>{cols.map((h, i) => <th key={i} className={[i && styles.num, (i === 2 || i === 4) && styles.optional].filter(Boolean).join(' ') || undefined}>{h}</th>)}</tr>
           </thead>
           <tbody>
             {rows.map(({c, avail: a}) => (
               <tr key={c.key}>
-                <td>{c.doc ? <a href={docUrl(c.doc, locale)}>{name(c)}</a> : name(c)}</td>
+                <td className={c.sub ? styles.availSub : undefined}>{c.doc ? <a href={docUrl(c.doc, locale)}>{name(c)}</a> : name(c)}</td>
                 <td className={`${styles.num} ${cls(a)}`}>{pct(a.available_pct)}</td>
                 <td className={`${styles.num} ${styles.optional}`}>{pct(a.available_incl_delayed_pct)}</td>
                 <td className={styles.num}>{fmtAge(a.downtime_min, t)}</td>
+                <td className={`${styles.num} ${styles.optional}`}>{fmtAge(a.delayed_min, t)}</td>
                 <td className={styles.num}>{a.incidents}</td>
                 {withTarget && <td className={styles.num}>{a.target_pct === undefined ? '–' : pct(a.target_pct)}</td>}
               </tr>
@@ -206,7 +206,6 @@ export default function OgdMonitor({locale = 'en', dataUrl = DEFAULT_DATA_URL, r
     return known.length === list.length ? 'ok' : 'unknown';
   };
   const rtOk = nOk(realtime);
-  const monOk = nOk(monitored);
   const knownMon = monitored.filter((r) => KNOWN.includes(r.cls));
   const rtCls = overall(realtime);
   const allCls = overall(monitored);
@@ -228,11 +227,6 @@ export default function OgdMonitor({locale = 'en', dataUrl = DEFAULT_DATA_URL, r
   const hist = history || {summary: [], items: []};
   const incidents = (history && history.incidents) || [];
   const byKey = Object.fromEntries(rows.map((r) => [r.c.key, r]));
-  // the history covers up to 35 days (for the monthly archive); the average is over the last 30
-  const summary30 = hist.summary.filter((h) => now - new Date(h.checked) < 30 * 864e5);
-  const sumRt = summary30.reduce((s, h) => s + h.realtime_ok, 0);
-  const totRt = summary30.reduce((s, h) => s + h.realtime_total, 0);
-  const avg30 = totRt ? sumRt / totRt : null;
   const allChecks = [...hist.summary.map((h) => +new Date(h.checked))];
   const firstEver = allChecks.length ? new Date(Math.min(...allChecks)) : now;
   // the scheduled check runs every 15 minutes: say so when it has stopped (e.g. workflow disabled)
@@ -261,7 +255,6 @@ export default function OgdMonitor({locale = 'en', dataUrl = DEFAULT_DATA_URL, r
     unknown.length && t.unknownList + unknown.map((r) => name(r.c)).join(', '),
   ].filter(Boolean).join(' · ');
 
-  const pctCls = (v, floor) => (v === null ? '' : v >= GOAL ? styles.ok : v >= floor ? styles.warn : styles.bad);
   const statusText = (cls) => t.status[cls];
 
   const itemChecks = (r) => {
@@ -427,22 +420,6 @@ export default function OgdMonitor({locale = 'en', dataUrl = DEFAULT_DATA_URL, r
       </div>
 
       <Incidents incidents={history && history.incidents} byKey={byKey} name={name} t={t} />
-
-      <div className={styles.section}>
-        <p className={styles.h2}>{t.keyFigures}</p>
-        <div className={styles.stats}>
-          <div className={styles.stat}>
-            <span className={styles.statLabel}>{t.kpiAvg}</span>
-            <span className={`${styles.statValue} ${pctCls(avg30, 0.8)}`}>{fmtPct(avg30, t)}</span>
-            <span className={styles.small}>{t.kpiAvgSub(summary30.length)}</span>
-          </div>
-          <div className={styles.stat}>
-            <span className={styles.statLabel}>{t.kpiAll}</span>
-            <span className={`${styles.statValue} ${pctCls(knownMon.length ? monOk / monitored.length : null, 0)}`}>{fmtPct(knownMon.length ? monOk / monitored.length : null, t)}</span>
-            <span className={styles.small}>{knownMon.length ? t.kpiAllSub(monOk, monitored.length) : t.status.stale}</span>
-          </div>
-        </div>
-      </div>
 
       <Availability rows={rows.filter((r) => r.avail && r.c.show_availability)} name={name} locale={locale} t={t} />
 

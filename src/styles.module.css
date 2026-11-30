@@ -100,22 +100,6 @@
   flex: none;
 }
 
-.stats {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
-  gap: 24px 32px;
-}
-
-.stat { display: grid; gap: 2px; align-content: start; }
-.statLabel { font-size: 14px; color: var(--m-muted); }
-.statValue {
-  font-size: 34px;
-  line-height: 1.2;
-  letter-spacing: -1px;
-  font-weight: 650;
-  font-variant-numeric: tabular-nums;
-}
-
 .group { padding-top: 8px; }
 .group + .group { margin-top: 20px; border-top: 1px solid var(--m-line); padding-top: 24px; }
 
@@ -258,9 +242,9 @@
 .bigdot.unknown, .bigdot.checking, .bin.unknown, .bin.stale, .status.unknown::before, .status.stale::before, .status.checking::before { background: var(--m-unknown); }
 .status.unknown, .status.stale, .status.checking { color: var(--m-muted); }
 .swatch.empty { background: var(--m-empty); }
-.status.ok, .statValue.ok { color: var(--m-green-text); }
-.status.warn, .statValue.warn { color: var(--m-amber-text); }
-.status.bad, .statValue.bad { color: var(--m-red); }
+.status.ok { color: var(--m-green-text); }
+.status.warn { color: var(--m-amber-text); }
+.status.bad { color: var(--m-red); }
 
 @media (max-width: 650px) {
   .headline { gap: 12px; padding: 4px 0 20px; }
@@ -269,11 +253,6 @@
   .section { padding: 20px 0; }
   .h2 { font-size: 21px; margin-bottom: 14px !important; }
   .h3 { font-size: 16px; margin-bottom: 12px !important; }
-
-  /* key figures as a 2 × 2 grid */
-  .stats { grid-template-columns: 1fr 1fr; gap: 16px 14px; }
-  .statLabel { font-size: 13px; line-height: 1.35; }
-  .statValue { font-size: 27px; letter-spacing: -0.5px; }
 
   /* title and status stay on one line; status top-aligned */
   .row { align-items: flex-start; gap: 12px; }
@@ -351,6 +330,7 @@
 .availTable { width: 100%; border-collapse: collapse; }
 .availTable th, .availTable td { padding: 6px 10px 6px 0; border-bottom: 1px solid var(--m-line); text-align: left; vertical-align: baseline; }
 .availTable .num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.availTable .availSub { padding-left: 20px; }
 .availTable .vOk { color: var(--m-green-text); font-weight: 600; }
 .availTable .vWarn { color: var(--m-amber-text); font-weight: 600; }
 .availTable .vBad { color: var(--m-red); font-weight: 600; }

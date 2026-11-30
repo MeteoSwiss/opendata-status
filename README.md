@@ -42,12 +42,12 @@ Items without files (placeholders created ahead of time, e.g. for the next month
 
 | Option | Effect |
 |:--|:--|
-| `"realtime": true` | Counts towards the real-time key figure |
+| `"realtime": true` | Marked «real-time» on the page; counted separately in the history (`realtime_ok`, `realtime_total`) |
 | `"source": {"coverage": true}` | Additional line «x of y stations up to date» with the stations that are not; does not change the status |
 | `"season": {"pause_months": [12, 1, 2]}` | No rating in these months (UTC), shown as «winter break»; afterwards the interval runs from the end of the break (phenology) |
 | `"monitoring_pending": true` | «Monitoring to follow» instead of the strip |
 
-Items in their winter break are still measured and shown in grey, but do not count towards the group status or the key figures.
+Items in their winter break are still measured and shown in grey, but do not count towards the group status or the availability.
 
 ## Availability
 
@@ -55,7 +55,7 @@ Per dataset over the last 30 days (`availability` in `data/status.json`, `availa
 
 - `available_pct`: share of time in which the dataset was up to date and downloadable. Each check stands for the time until the next check, at most 60 minutes; longer gaps (the scheduled check did not run) count as unknown (`unknown_h`), not as available. Percentages have two decimals, rounded down, so that 100 % means no downtime at all. Winter break and suspension are left out.
 - `available_incl_delayed_pct`: the same, counting delayed time as available.
-- `downtime_min`, `delayed_min`: time down and delayed in minutes; `incidents`: incidents of the last 30 days involving the dataset.
+- `downtime_min`, `delayed_min`: time down and delayed in minutes (columns «Downtime» and «Delayed»; «Delayed» and «Incl. delayed» are hidden on phones); `incidents`: incidents of the last 30 days involving the dataset.
 - Targets are not set yet; they are to be defined in Q1 2027 on the basis of the availability measured until then. A dataset with `availability_target_pct` in `config.json` then gets `target_pct` and `meets_target`, and the table shows a target column.
 
 «Available» means that current data could be downloaded, not only that the service was reachable: delayed data and model runs with gaps count as not available (but under `available_incl_delayed_pct`). Measurements of service reachability alone (e.g. ginko.ch/ogd_monitor) therefore give higher values. The resolution is that of the checks (15 minutes): an outage shorter than that between two checks is not seen. For products with a fixed cadence (radar images, forecast runs), punctuality per delivery would be more precise; see the incident assessment (`backfill`).
