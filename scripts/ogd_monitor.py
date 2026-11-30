@@ -578,8 +578,10 @@ def classify(item_cfg, now, updated=None, ref=None, available=None):
 def apply_corrections(cfg, path, history, history_items):
     """Overwrite history entries that were measured wrongly, and recount their checks.
 
-    corrections.json lists entries {key, checked, status, value_min}. Applying them is idempotent,
-    so the file can stay in the repository until its entries have left the 30-day history."""
+    corrections.json lists entries {key, checked, status, value_min}. Status "unknown" excludes a
+    check (start-up effects, wrong measurements without a true value): it counts neither for the
+    availability, nor for incidents, nor for the key figures. Applying them is idempotent, so the file
+    can stay in the repository until its entries have left the history."""
     if not path or not os.path.exists(path):
         return
     data = load(path)
@@ -596,7 +598,7 @@ def apply_corrections(cfg, path, history, history_items):
     for h in history:
         if h["checked"] not in touched:
             continue
-        rs = [r for r in history_items if r["checked"] == h["checked"] and r["status"] != "pause"]
+        rs = [r for r in history_items if r["checked"] == h["checked"] and r["status"] in ("ok", "warn", "bad")]
         h["monitored_total"] = len(rs)
         h["monitored_ok"] = sum(r["status"] == "ok" for r in rs)
         h["realtime_total"] = sum(r["key"] in realtime for r in rs)

@@ -526,3 +526,22 @@ class RunCompleteness(unittest.TestCase):
         self.assertEqual(row["status"], "warn")
         self.assertEqual((row["reason"], row["detail"]), ("run_incomplete", "150/200"))
         self.assertEqual(row["run_ref"], "2026-11-30T06:00:00Z")
+
+
+class CorrectionUnknown(unittest.TestCase):
+    def test_excluded_from_availability_and_counts(self):
+        import tempfile
+        cfg = {"items": [dict(AGE, realtime=True)]}
+        items = [{"key": "a", "checked": "2026-11-10T10:00:00Z", "status": "bad", "value_min": 66},
+                 {"key": "a", "checked": "2026-11-10T11:00:00Z", "status": "ok", "value_min": 5},
+                 {"key": "a", "checked": "2026-11-10T11:30:00Z", "status": "ok", "value_min": 5}]
+        history = [{"checked": "2026-11-10T10:00:00Z", "monitored_total": 1, "monitored_ok": 0, "realtime_total": 1, "realtime_ok": 0}]
+        with tempfile.NamedTemporaryFile("w", suffix=".json", delete=False) as f:
+            json.dump({"items": [{"key": "a", "checked": "2026-11-10T10:00:00Z", "status": "unknown", "value_min": None}]}, f)
+        m.apply_corrections(cfg, f.name, history, items)
+        os.unlink(f.name)
+        self.assertEqual(items[0]["status"], "unknown")
+        self.assertEqual((history[0]["monitored_total"], history[0]["realtime_total"]), (0, 0))
+        a = m.availability(cfg, items, [], t("2026-11-10T12:00"))["a"]
+        self.assertEqual((a["available_pct"], a["downtime_min"], a["since"]), (100.0, 0, "2026-11-10T11:00:00Z"))
+        self.assertEqual(m.build_incidents(cfg, items, t("2026-11-10T12:00"))["incidents"], [])
