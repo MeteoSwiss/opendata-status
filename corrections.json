@@ -1,5 +1,5 @@
 {
- "description": "Corrections of history entries that were measured wrongly. Applied on every run by scripts/ogd_monitor.py --corrections (idempotent); entries older than 30 days have no effect and can be removed. value_min null = true value unknown.",
+ "description": "Corrections of history entries that were measured wrongly. Applied on every run by scripts/ogd_monitor.py --corrections (idempotent); entries older than 35 days have no effect and can be removed. value_min null = true value unknown. status \"unknown\" excludes a check: it counts neither for availability nor for incidents nor for the key figures.",
  "items": [
   {
    "key": "radar-cpc",
@@ -3047,6 +3047,28 @@
     "value_min": 77.2
    },
    "reason": "station file read from a CDN copy up to two hours old (pollen max-age 7200 s); latency recomputed as value mod 60 min (fixed 23.11.2026)"
+  },
+  {
+   "key": "radar-hail",
+   "checked": "2026-11-10T10:50:09Z",
+   "status": "unknown",
+   "value_min": null,
+   "was": {
+    "status": "bad",
+    "value_min": 66
+   },
+   "reason": "start-up effect of the first checks of the monitoring (10 Nov 2026), not a confirmed outage; excluded from availability and incidents"
+  },
+  {
+   "key": "radar-hail",
+   "checked": "2026-11-10T12:21:00Z",
+   "status": "unknown",
+   "value_min": null,
+   "was": {
+    "status": "bad",
+    "value_min": 157
+   },
+   "reason": "start-up effect of the first checks of the monitoring (10 Nov 2026), not a confirmed outage; excluded from availability and incidents"
   }
  ]
 }
