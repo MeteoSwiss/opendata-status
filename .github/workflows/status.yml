@@ -11,6 +11,9 @@ name: Open Data Status
 # Monthly archive on the branch `monitor-archive`: the first check of a month adds the availability
 # and the raw checks of the previous calendar month (availability/YYYY-MM.json, history/YYYY-MM.json.gz).
 # This branch is never force-pushed, its history grows by one commit per month. Do not delete it.
+# To compute an archived month again (e.g. after corrections), run the workflow by hand
+# (Actions → Open Data Status → Run workflow) with «rearchive» set to the month, e.g. 2026-11.
+# That only works while the month is still in the 35-day history.
 
 on:
   schedule:
@@ -18,6 +21,11 @@ on:
   push:
     branches: [main]
   workflow_dispatch:
+    inputs:
+      rearchive:
+        description: "Compute an archived month again and overwrite it (YYYY-MM, e.g. 2026-11); empty: normal run"
+        required: false
+        default: ""
 
 permissions:
   contents: write
@@ -63,7 +71,9 @@ jobs:
           node --test tests/cases.test.mjs tests/stac.test.mjs
       
       - name: Run check
-        run: python3 scripts/ogd_monitor.py --config config.json --data data --archive archive
+        env:
+          REARCHIVE: ${{ inputs.rearchive }}
+        run: python3 scripts/ogd_monitor.py --config config.json --data data --archive archive ${REARCHIVE:+--rearchive "$REARCHIVE"}
 
       - name: Publish history to branch monitor-data
         working-directory: data
@@ -82,6 +92,8 @@ jobs:
 
       - name: Publish monthly archive to branch monitor-archive
         working-directory: archive
+        env:
+          REARCHIVE: ${{ inputs.rearchive }}
         run: |
           [ -f README.md ] || cat > README.md <<'TXT'
           Monthly archive of Open Data Status, written automatically by .github/workflows/status.yml
@@ -95,7 +107,8 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           month=$(ls availability 2>/dev/null | tail -1 | sed 's/.json$//')
-          git commit -q -m "Archive ${month:-(README)}"
+          if [ -n "$REARCHIVE" ]; then msg="Archive $REARCHIVE again"; else msg="Archive ${month:-(README)}"; fi
+          git commit -q -m "$msg"
           git push -q "$REPO_URL" monitor-archive
 
       - uses: actions/setup-node@v7
