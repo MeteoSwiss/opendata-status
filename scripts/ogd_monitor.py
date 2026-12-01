@@ -680,24 +680,42 @@ def month_start(t):
     return t.replace(day=1, hour=0, minute=0, second=0, microsecond=0)
 
 
-def archive_month(cfg, history, history_items, incidents, now, archive_dir, cap_min=60):
+def archive_month(cfg, history, history_items, incidents, now, archive_dir, cap_min=60, month=None):
     """Archive the previous calendar month (UTC) once, for later analysis.
+
+    With `month` ("YYYY-MM", e.g. after corrections), that month is computed again and its files are
+    overwritten, but only if the history still reaches back as far as the archived version did.
 
     Writes availability/YYYY-MM.json (availability per rated dataset, computed as on the page but for
     the calendar month, and the incidents that started in it) and history/YYYY-MM.json.gz (the raw
     checks). Does nothing if the file exists or the history holds no check of that month. `complete`
     is false if the history does not reach back to the start of the month (e.g. monitoring started
     later or the history was shorter). Returns the path written, or None."""
-    end = month_start(now)
-    start = month_start(end - dt.timedelta(days=1))
+    if month:
+        if not re.fullmatch(r"\d{4}-(0[1-9]|1[0-2])", month):
+            raise ValueError(f"--rearchive: month {month!r} is not YYYY-MM")
+        start = dt.datetime.strptime(month + "-01", "%Y-%m-%d").replace(tzinfo=UTC)
+        end = month_start(start + dt.timedelta(days=32))
+        if end > month_start(now):
+            raise ValueError(f"--rearchive: month {month} is not over yet")
+    else:
+        end = month_start(now)
+        start = month_start(end - dt.timedelta(days=1))
     name = start.strftime("%Y-%m")
     path = os.path.join(archive_dir, "availability", name + ".json")
-    if os.path.exists(path):
+    if os.path.exists(path) and not month:
         return None
     in_month = lambda r: start <= parse_iso(r["checked"]) < end
     items = [r for r in history_items if in_month(r)]
     if not items:
+        if month:
+            raise ValueError(f"--rearchive: the history holds no check of {month} any more")
         return None
+    if month and os.path.exists(path):
+        old_first = load(path).get("first_check")
+        if old_first and min(r["checked"] for r in items) > old_first:
+            raise ValueError(f"--rearchive: the history starts at {min(r['checked'] for r in items)}, "
+                             f"later than the archived {old_first}; {name} is left as it is")
     checks = sorted({r["checked"] for r in items})
     avail = availability(cfg, items, incidents, end, cap_min=cap_min, start=start)
     doc = {
@@ -705,6 +723,7 @@ def archive_month(cfg, history, history_items, incidents, now, archive_dir, cap_
         "start": iso(start),
         "end": iso(end),
         "generated": iso(now),
+        **({"recomputed": True} if month else {}),
         "first_check": checks[0],
         "last_check": checks[-1],
         "checks": len(checks),
@@ -895,6 +914,8 @@ def main():
     ap.add_argument("--data", required=True)
     ap.add_argument("--corrections", help="JSON file with corrected history entries "
                     "(default: corrections.json next to the config, if present)")
+    ap.add_argument("--rearchive", metavar="YYYY-MM", help="compute an archived month again and overwrite "
+                    "it (e.g. after corrections); needs --archive and the month still in the history")
     ap.add_argument("--archive", help="directory for the monthly archive (availability and raw checks "
                     "of the previous calendar month, written once at the first check of a month)")
     args = ap.parse_args()
@@ -956,6 +977,14 @@ def main():
         written = archive_month(cfg, history, history_items, incidents["incidents"], now, args.archive)
         if written:
             print(f"archived {written}")
+        if args.rearchive:
+            # a refused recomputation must not stop the check: the archived month stays as it is
+            try:
+                written = archive_month(cfg, history, history_items, incidents["incidents"], now, args.archive,
+                                        month=args.rearchive)
+                print(f"archived again {written}")
+            except ValueError as e:
+                print(f"warning: {e}", file=sys.stderr)
     dump("history.json", history)
     dump("history_items.json", history_items, compact=True)
     print(f"{checked}: real-time up to date {counts['realtime_ok']}/{counts['realtime_total']}, "
