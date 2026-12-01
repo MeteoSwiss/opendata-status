@@ -1,0 +1,894 @@
+{
+ "month": "2026-11",
+ "start": "2026-11-01T00:00:00Z",
+ "end": "2026-12-01T00:00:00Z",
+ "generated": "2026-12-01T00:50:05Z",
+ "first_check": "2026-11-10T10:50:09Z",
+ "last_check": "2026-11-30T23:53:55Z",
+ "checks": 971,
+ "complete": false,
+ "method": "time-weighted: each check counts until the next one, at most 60 min; longer gaps are unknown; winter break and suspension left out; percentages rounded down",
+ "datasets": {
+  "smn": {
+   "name": {
+    "en": "Automatic weather stations",
+    "de": "Automatische Wetterstationen",
+    "fr": "Stations météorologiques automatiques",
+    "it": "Stazioni meteorologiche automatiche"
+   },
+   "group": "A",
+   "collection": "ch.meteoschweiz.ogd-smn",
+   "realtime": true,
+   "show_availability": true,
+   "days": 30,
+   "since": "2026-11-10T10:50:09Z",
+   "observed_h": 488.0,
+   "available_pct": 98.06,
+   "available_incl_delayed_pct": 98.53,
+   "downtime_min": 428,
+   "delayed_min": 139,
+   "unknown_h": 5.2,
+   "incidents": 3
+  },
+  "smn-klo": {
+   "name": {
+    "en": "Station: Zurich / Kloten (KLO)",
+    "de": "Station: Zürich / Kloten (KLO)",
+    "fr": "Station : Zurich / Kloten (KLO)",
+    "it": "Stazione: Zurigo / Kloten (KLO)"
+   },
+   "group": "A",
+   "collection": "ch.meteoschweiz.ogd-smn",
+   "realtime": false,
+   "show_availability": true,
+   "days": 30,
+   "since": "2026-11-10T16:01:34Z",
+   "observed_h": 485.0,
+   "available_pct": 98.2,
+   "available_incl_delayed_pct": 98.45,
+   "downtime_min": 451,
+   "delayed_min": 73,
+   "unknown_h": 2.9,
+   "incidents": 3
+  },
+  "smn-precip": {
+   "name": {
+    "en": "Automatic precipitation stations",
+    "de": "Automatische Niederschlagsstationen",
+    "fr": "Stations pluviométriques automatiques",
+    "it": "Stazioni pluviometriche automatiche"
+   },
+   "group": "A",
+   "collection": "ch.meteoschweiz.ogd-smn-precip",
+   "realtime": true,
+   "show_availability": true,
+   "days": 30,
+   "since": "2026-11-10T10:50:09Z",
+   "observed_h": 488.0,
+   "available_pct": 98.06,
+   "available_incl_delayed_pct": 98.53,
+   "downtime_min": 428,
+   "delayed_min": 139,
+   "unknown_h": 5.2,
+   "incidents": 3
+  },
+  "smn-precip-win": {
+   "name": {
+    "en": "Station: Winterthur / Seen (WIN)",
+    "de": "Station: Winterthur / Seen (WIN)",
+    "fr": "Station : Winterthour / Seen (WIN)",
+    "it": "Stazione: Winterthur / Seen (WIN)"
+   },
+   "group": "A",
+   "collection": "ch.meteoschweiz.ogd-smn-precip",
+   "realtime": false,
+   "show_availability": true,
+   "days": 30,
+   "since": "2026-11-10T16:01:34Z",
+   "observed_h": 485.0,
+   "available_pct": 96.58,
+   "available_incl_delayed_pct": 98.45,
+   "downtime_min": 451,
+   "delayed_min": 544,
+   "unknown_h": 2.9,
+   "incidents": 3
+  },
+  "smn-tower": {
+   "name": {
+    "en": "Automatic tower stations",
+    "de": "Automatische Turmstationen",
+    "fr": "Stations automatiques sur tour",
+    "it": "Stazioni automatiche su torre"
+   },
+   "group": "A",
+   "collection": "ch.meteoschweiz.ogd-smn-tower",
+   "realtime": true,
+   "show_availability": true,
+   "days": 30,
+   "since": "2026-11-10T10:50:09Z",
+   "observed_h": 488.0,
+   "available_pct": 98.06,
+   "available_incl_delayed_pct": 98.53,
+   "downtime_min": 428,
+   "delayed_min": 139,
+   "unknown_h": 5.2,
+   "incidents": 3
+  },
+  "nime": {
+   "name": {
+    "en": "Manual precipitation stations",
+    "de": "Manuelle Niederschlagsstationen",
+    "fr": "Stations pluviométriques manuelles",
+    "it": "Stazioni pluviometriche manuali"
+   },
+   "group": "A",
+   "collection": "ch.meteoschweiz.ogd-nime",
+   "realtime": false,
+   "show_availability": false,
+   "days": 30,
+   "since": "2026-11-10T10:50:09Z",
+   "observed_h": 488.0,
+   "available_pct": 100.0,
+   "available_incl_delayed_pct": 100.0,
+   "downtime_min": 0,
+   "delayed_min": 0,
+   "unknown_h": 5.2,
+   "incidents": 0
+  },
+  "tot": {
+   "name": {
+    "en": "Totaliser precipitation stations",
+    "de": "Totalisatoren",
+    "fr": "Totalisateurs",
+    "it": "Totalizzatori"
+   },
+   "group": "A",
+   "collection": "ch.meteoschweiz.ogd-tot",
+   "realtime": false,
+   "show_availability": false,
+   "days": 30,
+   "since": "2026-11-10T10:50:09Z",
+   "observed_h": 488.0,
+   "available_pct": 100.0,
+   "available_incl_delayed_pct": 100.0,
+   "downtime_min": 0,
+   "delayed_min": 0,
+   "unknown_h": 5.2,
+   "incidents": 0
+  },
+  "pollen": {
+   "name": {
+    "en": "Pollen stations",
+    "de": "Pollenstationen",
+    "fr": "Stations de mesure du pollen",
+    "it": "Stazioni di misura dei pollini"
+   },
+   "group": "A",
+   "collection": "ch.meteoschweiz.ogd-pollen",
+   "realtime": false,
+   "show_availability": false,
+   "days": 30,
+   "since": "2026-11-10T16:01:34Z",
+   "observed_h": 485.0,
+   "available_pct": 99.23,
+   "available_incl_delayed_pct": 99.55,
+   "downtime_min": 129,
+   "delayed_min": 94,
+   "unknown_h": 2.9,
+   "incidents": 4
+  },
+  "obs": {
+   "name": {
+    "en": "Visual observations",
+    "de": "Augenbeobachtungen",
+    "fr": "Observations visuelles",
+    "it": "Osservazioni visive"
+   },
+   "group": "A",
+   "collection": "ch.meteoschweiz.ogd-obs",
+   "realtime": false,
+   "show_availability": false,
+   "days": 30,
+   "since": "2026-11-10T10:50:09Z",
+   "observed_h": 488.0,
+   "available_pct": 100.0,
+   "available_incl_delayed_pct": 100.0,
+   "downtime_min": 0,
+   "delayed_min": 0,
+   "unknown_h": 5.2,
+   "incidents": 0
+  },
+  "phenology": {
+   "name": {
+    "en": "Phenological observations",
+    "de": "Phänologische Beobachtungen",
+    "fr": "Observations phénologiques",
+    "it": "Osservazioni fenologiche"
+   },
+   "group": "A",
+   "collection": "ch.meteoschweiz.ogd-phenology",
+   "realtime": false,
+   "show_availability": false,
+   "days": 30,
+   "since": "2026-11-10T10:50:09Z",
+   "observed_h": 488.0,
+   "available_pct": 100.0,
+   "available_incl_delayed_pct": 100.0,
+   "downtime_min": 0,
+   "delayed_min": 0,
+   "unknown_h": 5.2,
+   "incidents": 0
+  },
+  "nbcn": {
+   "name": {
+    "en": "Climate stations, homogeneous series",
+    "de": "Klimastationen, homogene Reihen",
+    "fr": "Stations climatologiques, séries homogènes",
+    "it": "Stazioni climatologiche, serie omogenee"
+   },
+   "group": "C",
+   "collection": "ch.meteoschweiz.ogd-nbcn",
+   "realtime": false,
+   "show_availability": false,
+   "days": 30,
+   "since": "2026-11-10T10:50:09Z",
+   "observed_h": 488.0,
+   "available_pct": 100.0,
+   "available_incl_delayed_pct": 100.0,
+   "downtime_min": 0,
+   "delayed_min": 0,
+   "unknown_h": 5.2,
+   "incidents": 0
+  },
+  "nbcn-precip": {
+   "name": {
+    "en": "Climate precipitation stations, homogeneous series",
+    "de": "Klima-Niederschlagsstationen, homogene Reihen",
+    "fr": "Stations pluviométriques climatologiques, séries homogènes",
+    "it": "Stazioni pluviometriche climatologiche, serie omogenee"
+   },
+   "group": "C",
+   "collection": "ch.meteoschweiz.ogd-nbcn-precip",
+   "realtime": false,
+   "show_availability": false,
+   "days": 30,
+   "since": "2026-11-10T10:50:09Z",
+   "observed_h": 488.0,
+   "available_pct": 100.0,
+   "available_incl_delayed_pct": 100.0,
+   "downtime_min": 0,
+   "delayed_min": 0,
+   "unknown_h": 5.2,
+   "incidents": 0
+  },
+  "surface-derived-grid": {
+   "name": {
+    "en": "Spatial climate analyses: precipitation, temperature, sunshine",
+    "de": "Räumliche Klimaanalysen: Niederschlag, Temperatur, Sonne",
+    "fr": "Analyses climatologiques spatiales : précipitations, température, ensoleillement",
+    "it": "Analisi climatologiche spaziali: precipitazioni, temperatura, soleggiamento"
+   },
+   "group": "C",
+   "collection": "ch.meteoschweiz.ogd-surface-derived-grid",
+   "realtime": false,
+   "show_availability": false,
+   "days": 30,
+   "since": "2026-11-10T10:50:09Z",
+   "observed_h": 488.0,
+   "available_pct": 100.0,
+   "available_incl_delayed_pct": 100.0,
+   "downtime_min": 0,
+   "delayed_min": 0,
+   "unknown_h": 5.2,
+   "incidents": 0
+  },
+  "satellite-derived-grid": {
+   "name": {
+    "en": "Spatial climate analyses: radiation, clouds",
+    "de": "Räumliche Klimaanalysen: Strahlung, Bewölkung",
+    "fr": "Analyses climatologiques spatiales : rayonnement, nébulosité",
+    "it": "Analisi climatologiche spaziali: radiazione, nuvolosità"
+   },
+   "group": "C",
+   "collection": "ch.meteoschweiz.ogd-satellite-derived-grid",
+   "realtime": false,
+   "show_availability": false,
+   "days": 30,
+   "since": "2026-11-10T10:50:09Z",
+   "observed_h": 488.0,
+   "available_pct": 100.0,
+   "available_incl_delayed_pct": 100.0,
+   "downtime_min": 0,
+   "delayed_min": 0,
+   "unknown_h": 5.2,
+   "incidents": 0
+  },
+  "radar-derived-grid": {
+   "name": {
+    "en": "Spatial climate analyses: hail",
+    "de": "Räumliche Klimaanalysen: Hagel",
+    "fr": "Analyses climatologiques spatiales : grêle",
+    "it": "Analisi climatologiche spaziali: grandine"
+   },
+   "group": "C",
+   "collection": "ch.meteoschweiz.ogd-radar-derived-grid",
+   "realtime": false,
+   "show_availability": false,
+   "days": 30,
+   "since": "2026-11-10T10:50:09Z",
+   "observed_h": 488.0,
+   "available_pct": 98.41,
+   "available_incl_delayed_pct": 100.0,
+   "downtime_min": 0,
+   "delayed_min": 464,
+   "unknown_h": 5.2,
+   "incidents": 1
+  },
+  "radar-rzc": {
+   "name": {
+    "en": "Radar precipitation RZC",
+    "de": "Radar Niederschlag RZC",
+    "fr": "Radar précipitations RZC",
+    "it": "Radar precipitazioni RZC"
+   },
+   "group": "D",
+   "collection": "ch.meteoschweiz.ogd-radar-precip",
+   "realtime": true,
+   "show_availability": true,
+   "days": 30,
+   "since": "2026-11-10T16:01:34Z",
+   "observed_h": 485.0,
+   "available_pct": 99.79,
+   "available_incl_delayed_pct": 99.87,
+   "downtime_min": 36,
+   "delayed_min": 23,
+   "unknown_h": 2.9,
+   "incidents": 1
+  },
+  "radar-cpc": {
+   "name": {
+    "en": "Radar CombiPrecip CPC",
+    "de": "Radar CombiPrecip CPC",
+    "fr": "Radar CombiPrecip CPC",
+    "it": "Radar CombiPrecip CPC"
+   },
+   "group": "D",
+   "collection": "ch.meteoschweiz.ogd-radar-precip",
+   "realtime": true,
+   "show_availability": true,
+   "days": 30,
+   "since": "2026-11-10T16:01:34Z",
+   "observed_h": 485.0,
+   "available_pct": 99.79,
+   "available_incl_delayed_pct": 99.87,
+   "downtime_min": 36,
+   "delayed_min": 24,
+   "unknown_h": 2.9,
+   "incidents": 2
+  },
+  "radar-hail": {
+   "name": {
+    "en": "Radar hail",
+    "de": "Radar Hagel",
+    "fr": "Radar grêle",
+    "it": "Radar grandine"
+   },
+   "group": "D",
+   "collection": "ch.meteoschweiz.ogd-radar-hail",
+   "realtime": true,
+   "show_availability": true,
+   "days": 30,
+   "since": "2026-11-10T15:05:43Z",
+   "observed_h": 486.0,
+   "available_pct": 99.65,
+   "available_incl_delayed_pct": 100.0,
+   "downtime_min": 0,
+   "delayed_min": 101,
+   "unknown_h": 2.9,
+   "incidents": 1
+  },
+  "forecasting-icon-ch1": {
+   "name": {
+    "en": "Forecast model ICON-CH1-EPS",
+    "de": "Prognosemodell ICON-CH1-EPS",
+    "fr": "Modèle de prévision ICON-CH1-EPS",
+    "it": "Modello di previsione ICON-CH1-EPS"
+   },
+   "group": "E",
+   "collection": "ch.meteoschweiz.ogd-forecasting-icon-ch1",
+   "realtime": false,
+   "show_availability": true,
+   "days": 30,
+   "since": "2026-11-10T10:50:09Z",
+   "observed_h": 488.0,
+   "available_pct": 99.72,
+   "available_incl_delayed_pct": 100.0,
+   "downtime_min": 0,
+   "delayed_min": 82,
+   "unknown_h": 5.2,
+   "incidents": 1
+  },
+  "forecasting-icon-ch2": {
+   "name": {
+    "en": "Forecast model ICON-CH2-EPS",
+    "de": "Prognosemodell ICON-CH2-EPS",
+    "fr": "Modèle de prévision ICON-CH2-EPS",
+    "it": "Modello di previsione ICON-CH2-EPS"
+   },
+   "group": "E",
+   "collection": "ch.meteoschweiz.ogd-forecasting-icon-ch2",
+   "realtime": false,
+   "show_availability": true,
+   "days": 30,
+   "since": "2026-11-10T10:50:09Z",
+   "observed_h": 488.0,
+   "available_pct": 100.0,
+   "available_incl_delayed_pct": 100.0,
+   "downtime_min": 0,
+   "delayed_min": 0,
+   "unknown_h": 5.2,
+   "incidents": 0
+  },
+  "local-forecasting": {
+   "name": {
+    "en": "Local forecasts",
+    "de": "Lokalprognosen",
+    "fr": "Prévisions locales",
+    "it": "Previsioni locali"
+   },
+   "group": "E",
+   "collection": "ch.meteoschweiz.ogd-local-forecasting",
+   "realtime": false,
+   "show_availability": true,
+   "days": 30,
+   "since": "2026-11-10T16:01:34Z",
+   "observed_h": 485.0,
+   "available_pct": 97.74,
+   "available_incl_delayed_pct": 98.19,
+   "downtime_min": 527,
+   "delayed_min": 129,
+   "unknown_h": 2.9,
+   "incidents": 3
+  },
+  "analysis-kenda-ch1": {
+   "name": {
+    "en": "Analysis KENDA-CH1",
+    "de": "Analyse KENDA-CH1",
+    "fr": "Analyse KENDA-CH1",
+    "it": "Analisi KENDA-CH1"
+   },
+   "group": "E",
+   "collection": "ch.meteoschweiz.ogd-analysis-kenda-ch1",
+   "realtime": false,
+   "show_availability": true,
+   "days": 30,
+   "since": "2026-11-10T10:50:09Z",
+   "observed_h": 488.0,
+   "available_pct": 99.92,
+   "available_incl_delayed_pct": 100.0,
+   "downtime_min": 0,
+   "delayed_min": 20,
+   "unknown_h": 5.2,
+   "incidents": 0
+  }
+ },
+ "incidents": [
+  {
+   "id": "20261113T133903Z-radar-rzc",
+   "start": "2026-11-13T13:39:03Z",
+   "end": "2026-11-13T14:14:39Z",
+   "ongoing": false,
+   "duration_min": 35.6,
+   "severity": "bad",
+   "layer": "delivery",
+   "datasets": [
+    {
+     "key": "radar-rzc",
+     "start": "2026-11-13T13:39:03Z",
+     "end": "2026-11-13T14:14:39Z",
+     "severity": "bad",
+     "checks": 1,
+     "reasons": [],
+     "details": []
+    },
+    {
+     "key": "radar-cpc",
+     "start": "2026-11-13T13:39:03Z",
+     "end": "2026-11-13T14:14:39Z",
+     "severity": "bad",
+     "checks": 1,
+     "reasons": [],
+     "details": []
+    }
+   ]
+  },
+  {
+   "id": "20261118T072622Z-smn-precip-win",
+   "start": "2026-11-18T07:26:22Z",
+   "end": "2026-11-18T14:14:40Z",
+   "ongoing": false,
+   "duration_min": 408.3,
+   "severity": "bad",
+   "layer": "delivery",
+   "datasets": [
+    {
+     "key": "smn-precip-win",
+     "start": "2026-11-18T07:26:22Z",
+     "end": "2026-11-18T12:19:50Z",
+     "severity": "bad",
+     "checks": 14,
+     "reasons": [],
+     "details": []
+    },
+    {
+     "key": "radar-cpc",
+     "start": "2026-11-18T08:15:13Z",
+     "end": "2026-11-18T08:38:44Z",
+     "severity": "warn",
+     "checks": 4,
+     "reasons": [],
+     "details": [],
+     "backfill": {
+      "unit": "image",
+      "files_expected": 1,
+      "interval_min": 5,
+      "late": [
+       "2026-11-18T08:00:00Z",
+       "2026-11-18T08:05:00Z",
+       "2026-11-18T08:10:00Z"
+      ],
+      "missing": [
+       "2026-11-18T07:50:00Z",
+       "2026-11-18T07:55:00Z"
+      ],
+      "incomplete": [],
+      "on_time": 3,
+      "max_delay_min": 21.0,
+      "assessed": "2026-12-01T00:51:13Z"
+     }
+    },
+    {
+     "key": "radar-hail",
+     "start": "2026-11-18T08:18:30Z",
+     "end": "2026-11-18T08:38:44Z",
+     "severity": "warn",
+     "checks": 2,
+     "reasons": [],
+     "details": [],
+     "backfill": {
+      "unit": "image",
+      "files_expected": 1,
+      "interval_min": 5,
+      "late": [
+       "2026-11-18T08:05:00Z"
+      ],
+      "missing": [],
+      "incomplete": [],
+      "on_time": 3,
+      "max_delay_min": 16.0,
+      "assessed": "2026-12-01T00:51:10Z"
+     }
+    },
+    {
+     "key": "smn",
+     "start": "2026-11-18T08:38:44Z",
+     "end": "2026-11-18T12:19:50Z",
+     "severity": "bad",
+     "checks": 7,
+     "reasons": [],
+     "details": []
+    },
+    {
+     "key": "smn-tower",
+     "start": "2026-11-18T08:38:44Z",
+     "end": "2026-11-18T12:19:50Z",
+     "severity": "bad",
+     "checks": 7,
+     "reasons": [],
+     "details": []
+    },
+    {
+     "key": "smn-precip",
+     "start": "2026-11-18T08:38:44Z",
+     "end": "2026-11-18T12:19:50Z",
+     "severity": "bad",
+     "checks": 7,
+     "reasons": [],
+     "details": []
+    },
+    {
+     "key": "smn-klo",
+     "start": "2026-11-18T09:15:53Z",
+     "end": "2026-11-18T12:19:50Z",
+     "severity": "bad",
+     "checks": 6,
+     "reasons": [],
+     "details": []
+    },
+    {
+     "key": "local-forecasting",
+     "start": "2026-11-18T09:15:53Z",
+     "end": "2026-11-18T14:14:40Z",
+     "severity": "bad",
+     "checks": 10,
+     "reasons": [],
+     "details": []
+    },
+    {
+     "key": "pollen",
+     "start": "2026-11-18T11:13:12Z",
+     "end": "2026-11-18T12:19:50Z",
+     "severity": "bad",
+     "checks": 2,
+     "reasons": [],
+     "details": []
+    }
+   ]
+  },
+  {
+   "id": "20261120T181631Z-forecasting-icon-ch1",
+   "start": "2026-11-20T18:16:31Z",
+   "end": "2026-11-20T19:38:17Z",
+   "ongoing": false,
+   "duration_min": 81.8,
+   "severity": "warn",
+   "layer": "dataset",
+   "datasets": [
+    {
+     "key": "forecasting-icon-ch1",
+     "start": "2026-11-20T18:16:31Z",
+     "end": "2026-11-20T19:38:17Z",
+     "severity": "warn",
+     "checks": 3,
+     "reasons": [],
+     "details": []
+    }
+   ]
+  },
+  {
+   "id": "20261123T162711Z-pollen",
+   "start": "2026-11-23T16:27:11Z",
+   "end": "2026-11-23T16:38:07Z",
+   "ongoing": false,
+   "duration_min": 10.9,
+   "severity": "warn",
+   "layer": "dataset",
+   "datasets": [
+    {
+     "key": "pollen",
+     "start": "2026-11-23T16:27:11Z",
+     "end": "2026-11-23T16:38:07Z",
+     "severity": "warn",
+     "checks": 5,
+     "reasons": [],
+     "details": []
+    }
+   ]
+  },
+  {
+   "id": "20261125T122114Z-smn",
+   "start": "2026-11-25T12:21:14Z",
+   "end": "2026-11-25T13:39:07Z",
+   "ongoing": false,
+   "duration_min": 77.9,
+   "severity": "bad",
+   "layer": "delivery",
+   "datasets": [
+    {
+     "key": "smn",
+     "start": "2026-11-25T12:21:14Z",
+     "end": "2026-11-25T13:39:07Z",
+     "severity": "bad",
+     "checks": 3,
+     "reasons": [
+      "no_new_data"
+     ],
+     "details": []
+    },
+    {
+     "key": "smn-tower",
+     "start": "2026-11-25T12:21:14Z",
+     "end": "2026-11-25T13:39:07Z",
+     "severity": "bad",
+     "checks": 3,
+     "reasons": [
+      "no_new_data"
+     ],
+     "details": []
+    },
+    {
+     "key": "smn-precip",
+     "start": "2026-11-25T12:21:14Z",
+     "end": "2026-11-25T13:39:07Z",
+     "severity": "bad",
+     "checks": 3,
+     "reasons": [
+      "no_new_data"
+     ],
+     "details": []
+    },
+    {
+     "key": "smn-klo",
+     "start": "2026-11-25T13:14:48Z",
+     "end": "2026-11-25T13:39:07Z",
+     "severity": "bad",
+     "checks": 1,
+     "reasons": [
+      "no_new_data"
+     ],
+     "details": []
+    },
+    {
+     "key": "smn-precip-win",
+     "start": "2026-11-25T13:14:48Z",
+     "end": "2026-11-25T13:39:07Z",
+     "severity": "bad",
+     "checks": 1,
+     "reasons": [
+      "no_new_data"
+     ],
+     "details": []
+    }
+   ]
+  },
+  {
+   "id": "20261125T133907Z-pollen",
+   "start": "2026-11-25T13:39:07Z",
+   "end": "2026-11-25T14:39:00Z",
+   "ongoing": false,
+   "duration_min": 59.9,
+   "severity": "warn",
+   "layer": "dataset",
+   "datasets": [
+    {
+     "key": "pollen",
+     "start": "2026-11-25T13:39:07Z",
+     "end": "2026-11-25T14:39:00Z",
+     "severity": "warn",
+     "checks": 2,
+     "reasons": [
+      "late"
+     ],
+     "details": []
+    }
+   ]
+  },
+  {
+   "id": "20261126T081844Z-local-forecasting",
+   "start": "2026-11-26T08:18:44Z",
+   "end": "2026-11-26T09:16:04Z",
+   "ongoing": false,
+   "duration_min": 57.3,
+   "severity": "warn",
+   "layer": "dataset",
+   "datasets": [
+    {
+     "key": "local-forecasting",
+     "start": "2026-11-26T08:18:44Z",
+     "end": "2026-11-26T09:16:04Z",
+     "severity": "warn",
+     "checks": 2,
+     "reasons": [
+      "run_incomplete"
+     ],
+     "details": [
+      "30/32"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "20261127T033855Z-smn-klo",
+   "start": "2026-11-27T03:38:55Z",
+   "end": "2026-11-27T10:14:07Z",
+   "ongoing": false,
+   "duration_min": 395.2,
+   "severity": "bad",
+   "layer": "delivery",
+   "datasets": [
+    {
+     "key": "smn-klo",
+     "start": "2026-11-27T03:38:55Z",
+     "end": "2026-11-27T08:18:29Z",
+     "severity": "bad",
+     "checks": 9,
+     "reasons": [
+      "late",
+      "no_new_data"
+     ],
+     "details": []
+    },
+    {
+     "key": "smn-precip-win",
+     "start": "2026-11-27T03:38:55Z",
+     "end": "2026-11-27T08:18:29Z",
+     "severity": "bad",
+     "checks": 9,
+     "reasons": [
+      "late",
+      "no_new_data"
+     ],
+     "details": []
+    },
+    {
+     "key": "smn",
+     "start": "2026-11-27T04:15:58Z",
+     "end": "2026-11-27T08:18:29Z",
+     "severity": "bad",
+     "checks": 8,
+     "reasons": [
+      "no_new_data"
+     ],
+     "details": []
+    },
+    {
+     "key": "smn-tower",
+     "start": "2026-11-27T04:15:58Z",
+     "end": "2026-11-27T08:18:29Z",
+     "severity": "bad",
+     "checks": 8,
+     "reasons": [
+      "no_new_data"
+     ],
+     "details": []
+    },
+    {
+     "key": "smn-precip",
+     "start": "2026-11-27T04:15:58Z",
+     "end": "2026-11-27T08:18:29Z",
+     "severity": "bad",
+     "checks": 8,
+     "reasons": [
+      "no_new_data"
+     ],
+     "details": []
+    },
+    {
+     "key": "local-forecasting",
+     "start": "2026-11-27T05:14:50Z",
+     "end": "2026-11-27T10:14:07Z",
+     "severity": "bad",
+     "checks": 10,
+     "reasons": [
+      "no_new_data",
+      "late"
+     ],
+     "details": []
+    },
+    {
+     "key": "pollen",
+     "start": "2026-11-27T07:16:09Z",
+     "end": "2026-11-27T08:18:29Z",
+     "severity": "bad",
+     "checks": 2,
+     "reasons": [
+      "no_new_data"
+     ],
+     "details": []
+    }
+   ]
+  },
+  {
+   "id": "20261130T161621Z-radar-derived-grid",
+   "start": "2026-11-30T16:16:21Z",
+   "end": null,
+   "ongoing": true,
+   "duration_min": 513.7,
+   "severity": "warn",
+   "layer": "dataset",
+   "datasets": [
+    {
+     "key": "radar-derived-grid",
+     "start": "2026-11-30T16:16:21Z",
+     "end": null,
+     "severity": "warn",
+     "checks": 33,
+     "reasons": [
+      "no_new_data"
+     ],
+     "details": []
+    }
+   ]
+  }
+ ]
+}
