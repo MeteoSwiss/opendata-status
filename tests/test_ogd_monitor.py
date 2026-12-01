@@ -545,3 +545,18 @@ class CorrectionUnknown(unittest.TestCase):
         a = m.availability(cfg, items, [], t("2026-11-10T12:00"))["a"]
         self.assertEqual((a["available_pct"], a["downtime_min"], a["since"]), (100.0, 0, "2026-11-10T11:00:00Z"))
         self.assertEqual(m.build_incidents(cfg, items, t("2026-11-10T12:00"))["incidents"], [])
+
+
+class CorrectionPeriod(unittest.TestCase):
+    def test_period_sets_status_and_keeps_value(self):
+        cfg = {"items": [dict(AGE)]}
+        items = [{"key": "a", "checked": "2026-10-31T23:50:00Z", "status": "ok", "value_min": 5},
+                 {"key": "a", "checked": "2026-11-30T10:00:00Z", "status": "warn", "value_min": 50500},
+                 {"key": "b", "checked": "2026-11-30T10:00:00Z", "status": "warn", "value_min": 7},
+                 {"key": "a", "checked": "2026-12-02T00:00:00Z", "status": "warn", "value_min": 50600}]
+        with tempfile.NamedTemporaryFile("w", suffix=".json", delete=False) as f:
+            json.dump({"items": [{"key": "a", "from": "2026-11-01T00:00:00Z", "until": "2026-12-02T00:00:00Z", "status": "pause"}]}, f)
+        m.apply_corrections(cfg, f.name, [], items)
+        os.unlink(f.name)
+        self.assertEqual([(r["status"], r["value_min"]) for r in items],
+                         [("ok", 5), ("pause", 50500), ("warn", 7), ("warn", 50600)])

@@ -86,6 +86,19 @@ function Availability({rows, name, locale, t}) {
   );
 }
 
+// pause months (1–12) as a range «Dez.–Feb.», or a list where they are not consecutive
+function fmtMonths(months, t) {
+  const m = (n) => new Date(Date.UTC(2000, n - 1, 1)).toLocaleDateString(t.intl, {month: 'short', timeZone: 'UTC'});
+  const list = [...months];
+  // consecutive across the year end (e.g. 12, 1, 2): start where the previous month is missing
+  const start = list.find((n) => !list.includes(n === 1 ? 12 : n - 1));
+  if (start === undefined) return '';
+  const seq = [start];
+  while (seq.length < list.length && list.includes(seq[seq.length - 1] % 12 + 1)) seq.push(seq[seq.length - 1] % 12 + 1);
+  if (seq.length === list.length) return list.length === 1 ? m(start) : `${m(seq[0])}–${m(seq[seq.length - 1])}`;
+  return list.map(m).join(', ');
+}
+
 export default function OgdMonitor({locale = 'en', dataUrl = DEFAULT_DATA_URL, refreshMinutes = 5}) {
   const t = strings(locale);
   const name = (c) => c.name[locale] || c.name.en;
@@ -305,7 +318,7 @@ export default function OgdMonitor({locale = 'en', dataUrl = DEFAULT_DATA_URL, r
             + (r.m.modelRun ? ` · ${t.modelRun(fmtTime(r.m.modelRun, t))}` : '')
             + (r.runGaps ? ` · ${t.runGaps(fmtClock(r.runGaps.ref, t), r.runGaps.files, r.runGaps.expected)} (${t.check} ${fmtClock(r.runGaps.checked, t)})` : ''))
           + (r.noAccess ? ` · ${t.notDownloadable(r.noAccess.host, r.noAccess.error || `HTTP ${r.noAccess.http_status}`)} (${t.check} ${fmtClock(r.noAccess.checked, t)})` : '')
-          + (r.c.season ? ` · ${t.pauseInfo}` : '')
+          + (r.c.season ? ` · ${t.pauseInfo(fmtMonths(r.c.season.pause_months, t))}` : '')
           // the source per dataset only where it differs from the headline (some live, this one not)
           + (r.source === 'check' && liveAt ? ` · ${t.fromCheck(fmtClock(r.at, t))}` : '')
           + (r.cls === 'stale' && r.at ? ` · ${t.lastStatus(fmtTime(r.at, t))}` : ''))}</p>

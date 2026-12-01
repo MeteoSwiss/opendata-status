@@ -1,5 +1,5 @@
 {
- "description": "Corrections of history entries that were measured wrongly. Applied on every run by scripts/ogd_monitor.py --corrections (idempotent); entries older than 35 days have no effect and can be removed. value_min null = true value unknown. status \"unknown\" excludes a check: it counts neither for availability nor for incidents nor for the key figures.",
+ "description": "Corrections of history entries that were measured wrongly. Applied on every run by scripts/ogd_monitor.py --corrections (idempotent); entries older than 35 days have no effect and can be removed. Entries name one check (checked) or a period (from inclusive, until exclusive; the measured value is kept). value_min null = true value unknown. status \"unknown\" excludes a check: it counts neither for availability nor for incidents nor for the key figures.",
  "items": [
   {
    "key": "radar-cpc",
@@ -3069,6 +3069,13 @@
     "value_min": 157
    },
    "reason": "start-up effect of the first checks of the monitoring (10 Nov 2026), not a confirmed outage; excluded from availability and incidents"
+  },
+  {
+   "key": "radar-derived-grid",
+   "from": "2026-11-01T00:00:00Z",
+   "until": "2026-12-02T00:00:00Z",
+   "status": "pause",
+   "reason": "pause November to May set up on 1 Dec 2026 (hail climate data cover April to September and are published around the 26th of the following month); checks since 1 Nov rated as paused"
   }
  ]
 }

@@ -578,19 +578,34 @@ def classify(item_cfg, now, updated=None, ref=None, available=None):
 def apply_corrections(cfg, path, history, history_items):
     """Overwrite history entries that were measured wrongly, and recount their checks.
 
-    corrections.json lists entries {key, checked, status, value_min}. Status "unknown" excludes a
-    check (start-up effects, wrong measurements without a true value): it counts neither for the
-    availability, nor for incidents, nor for the key figures. Applying them is idempotent, so the file
-    can stay in the repository until its entries have left the history."""
+    corrections.json lists entries {key, checked, status, value_min} for one check, or
+    {key, from, until, status} for all checks of a dataset in a period (from inclusive, until
+    exclusive; e.g. a pause set up after the fact). Status "unknown" excludes a check (start-up
+    effects, wrong measurements without a true value): it counts neither for the availability, nor for
+    incidents, nor for the key figures; "pause" likewise. Applying them is idempotent, so the file can
+    stay in the repository until its entries have left the history."""
     if not path or not os.path.exists(path):
         return
     data = load(path)
-    fixes = {(c["key"], c["checked"]): c for c in (data.get("items", []) if isinstance(data, dict) else [])}
+    entries = data.get("items", []) if isinstance(data, dict) else []
+    fixes = {(c["key"], c["checked"]): c for c in entries if "checked" in c}
+    ranges = [c for c in entries if "from" in c and "until" in c]
+
+    def fix_for(r):
+        fix = fixes.get((r.get("key"), r.get("checked")))
+        if fix:
+            return fix
+        return next((c for c in ranges if c["key"] == r.get("key")
+                     and parse_iso(c["from"]) <= parse_iso(r["checked"]) < parse_iso(c["until"])), None)
+
     touched = set()
     for r in history_items:
-        fix = fixes.get((r.get("key"), r.get("checked")))
-        if fix and (r["status"], r["value_min"]) != (fix["status"], fix.get("value_min")):
-            r["status"], r["value_min"] = fix["status"], fix.get("value_min")
+        fix = fix_for(r)
+        if not fix:
+            continue
+        value = fix["value_min"] if "value_min" in fix else r["value_min"]  # a period keeps the measured value
+        if (r["status"], r["value_min"]) != (fix["status"], value):
+            r["status"], r["value_min"] = fix["status"], value
             touched.add(r["checked"])
     if not touched:
         return
@@ -614,8 +629,8 @@ def availability(cfg, history_items, incidents, now, days=30, cap_min=60, start=
     """Time-based availability per rated dataset over the last `days` days (or from `start` to `now`).
 
     Each check stands for the time until the next check, at most `cap_min` minutes; longer gaps
-    (the scheduled check did not run) count as unknown, not as available. Winter break and
-    suspension are left out. available = time up to date / observed time; incl. delayed also counts
+    (the scheduled check did not run) count as unknown, not as available. Paused periods are
+    left out. available = time up to date / observed time; incl. delayed also counts
     delayed time. Targets are not set yet (planned for Q1 2027 from the measured values); an item
     with `availability_target_pct` gets target_pct and meets_target."""
     if start is None:
@@ -695,7 +710,7 @@ def archive_month(cfg, history, history_items, incidents, now, archive_dir, cap_
         "checks": len(checks),
         "complete": parse_iso(checks[0]) <= start + dt.timedelta(minutes=cap_min),
         "method": "time-weighted: each check counts until the next one, at most %d min; longer gaps are "
-                  "unknown; winter break and suspension left out; percentages rounded down" % cap_min,
+                  "unknown; paused periods left out; percentages rounded down" % cap_min,
         "datasets": {c["key"]: {"name": c.get("name"), "group": c.get("group"), "collection": c.get("collection"),
                                 "realtime": bool(c.get("realtime")), "show_availability": bool(c.get("show_availability")),
                                 **avail[c["key"]]}

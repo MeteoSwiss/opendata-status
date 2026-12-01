@@ -287,7 +287,18 @@
     "fr": "Analyses climatologiques spatiales : grêle",
     "it": "Analisi climatologiche spaziali: grandine"
    },
-   "doc": "/c-climate-data/c5-radar-based-climate-data"
+   "doc": "/c-climate-data/c5-radar-based-climate-data",
+   "season": {
+    "pause_months": [
+     11,
+     12,
+     1,
+     2,
+     3,
+     4,
+     5
+    ]
+   }
   },
   {
    "key": "climate-normals-grid",
