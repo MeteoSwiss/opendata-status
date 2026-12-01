@@ -560,3 +560,33 @@ class CorrectionPeriod(unittest.TestCase):
         os.unlink(f.name)
         self.assertEqual([(r["status"], r["value_min"]) for r in items],
                          [("ok", 5), ("pause", 50500), ("warn", 7), ("warn", 50600)])
+
+
+class Rearchive(unittest.TestCase):
+    CFG = {"items": [dict(AGE)]}
+
+    def test_overwrites_with_corrected_history(self):
+        with tempfile.TemporaryDirectory() as d:
+            items = [{"key": "a", "checked": "2026-11-10T10:00:00Z", "status": "warn"},
+                     {"key": "a", "checked": "2026-11-10T11:00:00Z", "status": "ok"}]
+            m.archive_month(self.CFG, [], items, [], t("2026-12-01T00:07"), d)
+            items[0]["status"] = "ok"  # corrected later
+            later = t("2026-12-01T09:00")
+            self.assertIsNone(m.archive_month(self.CFG, [], items, [], later, d))  # normal run: kept
+            path = m.archive_month(self.CFG, [], items, [], later, d, month="2026-11")
+            doc = json.load(open(path))
+            self.assertTrue(doc["recomputed"])
+            self.assertEqual(doc["datasets"]["a"]["delayed_min"], 0)
+
+    def test_refused_when_history_shorter_or_month_open(self):
+        with tempfile.TemporaryDirectory() as d:
+            items = [{"key": "a", "checked": "2026-11-10T10:00:00Z", "status": "ok"},
+                     {"key": "a", "checked": "2026-11-20T10:00:00Z", "status": "ok"}]
+            m.archive_month(self.CFG, [], items, [], t("2026-12-01T00:07"), d)
+            with self.assertRaises(ValueError):
+                m.archive_month(self.CFG, [], items[1:], [], t("2026-12-16T00:00"), d, month="2026-11")
+            with self.assertRaises(ValueError):
+                m.archive_month(self.CFG, [], items, [], t("2026-12-16T00:00"), d, month="2026-12")
+            with self.assertRaises(ValueError):
+                m.archive_month(self.CFG, [], items, [], t("2026-12-16T00:00"), d, month="2026-13")
+

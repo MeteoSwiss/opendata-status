@@ -312,7 +312,8 @@ export default function OgdMonitor({locale = 'en', dataUrl = DEFAULT_DATA_URL, r
             + (r.m.run ? ` · ${r.m.run.complete ? t.allParams(r.m.run.expected) : t.someParams(r.m.run.files, r.m.run.expected)}` : '')
             + (r.stalled ? ` · ${t.noNewData}` : '')
             + (r.m.stations ? ` · ${t.stations(r.m.stations.ok, r.m.stations.total)}${r.m.stations.stale.length ? ` · ${t.staleList}${r.m.stations.stale.join(', ')}` : ''}` : '')
-          : t.metaAge(fmtAge(r.c.ok_max_min, t), t.interval[r.c.interval])
+          // while paused no target: «published 36 days ago» next to «target ≤ 35 days» would read as delayed
+          : (r.cls === 'pause' ? t.metaAgePaused(t.interval[r.c.interval]) : t.metaAge(fmtAge(r.c.ok_max_min, t), t.interval[r.c.interval]))
             // the absolute time only where «published … ago» is long ago
             + (r.value >= 1440 && r.m.updated ? ` · ${t.lastPub(fmtTime(r.m.updated, t))}` : '')
             + (r.m.modelRun ? ` · ${t.modelRun(fmtTime(r.m.modelRun, t))}` : '')
