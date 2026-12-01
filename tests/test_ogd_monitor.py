@@ -590,3 +590,26 @@ class Rearchive(unittest.TestCase):
             with self.assertRaises(ValueError):
                 m.archive_month(self.CFG, [], items, [], t("2026-12-16T00:00"), d, month="2026-13")
 
+
+class NewestFilled(unittest.TestCase):
+    def test_looks_further_back_then_asks_again(self):
+        empty = [{"id": f"e{i}", "assets": {}, "properties": {"updated": "2026-12-01T07:48:00Z"}} for i in range(50)]
+        filled = {"id": "f", "assets": {"x": {}}, "properties": {"updated": "2026-12-01T07:16:54Z"}}
+        calls = []
+        def newest(api, coll, n):
+            calls.append(n)
+            if len(calls) <= 2:
+                return empty[:n]  # first round: catalogue being written
+            return ([] if n == 6 else []) + [filled]
+        with mock.patch.object(m, "newest_items", side_effect=newest), mock.patch.object(m.time, "sleep") as sl:
+            f = m.newest_filled_item("api", "c")
+        self.assertEqual(f["id"], "f")
+        self.assertEqual(calls, [6, 50, 6])
+        sl.assert_called_once_with(60)
+
+    def test_found_among_50_without_waiting(self):
+        items = [{"id": f"e{i}", "assets": {}} for i in range(10)] + [{"id": "f", "assets": {"x": {}}}]
+        with mock.patch.object(m, "newest_items", side_effect=lambda a, c, n: items[:n]), \
+             mock.patch.object(m.time, "sleep") as sl:
+            self.assertEqual(m.newest_filled_item("api", "c")["id"], "f")
+        sl.assert_not_called()

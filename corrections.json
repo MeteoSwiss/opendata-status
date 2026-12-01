@@ -3076,6 +3076,28 @@
    "until": "2026-12-02T00:00:00Z",
    "status": "pause",
    "reason": "pause November to May set up on 1 Dec 2026 (hail climate data cover April to September and are published around the 26th of the following month); checks since 1 Nov rated as paused"
+  },
+  {
+   "key": "forecasting-icon-ch2",
+   "checked": "2026-12-01T01:59:21Z",
+   "status": "unknown",
+   "value_min": null,
+   "was": {
+    "status": "bad",
+    "value_min": null
+   },
+   "reason": "single check without any item with files while a run was being written to the catalogue; the checks before and after were up to date; not a confirmed outage (look further back and ask again added on 1 Dec 2026)"
+  },
+  {
+   "key": "forecasting-icon-ch1",
+   "checked": "2026-12-01T07:48:57Z",
+   "status": "unknown",
+   "value_min": null,
+   "was": {
+    "status": "bad",
+    "value_min": null
+   },
+   "reason": "single check without any item with files while a run was being written to the catalogue; the checks before and after were up to date; not a confirmed outage (look further back and ask again added on 1 Dec 2026)"
   }
  ]
 }

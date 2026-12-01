@@ -44,7 +44,10 @@ export async function measure(api, c) {
     }
     // most recently updated item that holds files: empty placeholder items (e.g. for the next month)
     // are created ahead of time and would make the data look fresh
-    const f = (await fetchNewestN(api, c.collection, 6)).find((x) => Object.keys(x.assets || {}).length);
+    // while a forecast run is being written, the newest items can all be still without files: then
+    // look further back (the scheduled check also asks again after a minute)
+    const filled = (list) => list.find((x) => Object.keys(x.assets || {}).length);
+    const f = filled(await fetchNewestN(api, c.collection, 6)) || filled(await fetchNewestN(api, c.collection, 50));
     // forecast models: the run the newest files belong to (their reference time)
     const run = f && f.properties['forecast:reference_datetime'];
     return {updated: f ? new Date(f.properties.updated) : null, modelRun: run ? new Date(run) : null};

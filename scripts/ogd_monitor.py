@@ -84,10 +84,28 @@ def dated_items(api, collection, n=1):
     return sorted(feats, key=lambda f: f["id"], reverse=True)[:n]
 
 
-def newest_filled_item(api, collection):
+FILLED_RETRY_S = 60
+
+
+def newest_filled_item(api, collection, retry_s=None):
     """Most recently updated item that holds files (empty placeholder items, e.g. for the next
-    month, are created ahead of time and would make the data look fresh)."""
-    return next((f for f in newest_items(api, collection, 6) if f.get("assets")), None)
+    month, are created ahead of time and would make the data look fresh).
+
+    ICON was rated down on 1 Dec 2026 for single checks (01:59 and 07:48 UTC) that found no item with
+    files, each while a run was being written to the catalogue (newest items still without files, or
+    an empty answer). So: look at the newest 6, then the newest 50, and if there is still none, ask
+    again after `retry_s` seconds."""
+    retry_s = FILLED_RETRY_S if retry_s is None else retry_s
+    for attempt in range(2):
+        for n in (6, 50):
+            f = next((f for f in newest_items(api, collection, n) if f.get("assets")), None)
+            if f:
+                return f
+        if attempt == 0 and retry_s:
+            print(f"note: {collection}: no item with files among the newest 50, asking again in {retry_s} s",
+                  file=sys.stderr)
+            time.sleep(retry_s)
+    return None
 
 
 def newest_asset_time(api, collection):
