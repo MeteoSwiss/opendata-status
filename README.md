@@ -18,7 +18,7 @@ How up to date the MeteoSwiss open data are on the [STAC API](https://data.geo.a
 | `scripts/ogd_monitor.py` | Check for the history (Python standard library only) |
 | `corrections.json` | Corrections of history entries that were measured wrongly; applied on every run, can be emptied once its entries are older than 35 days. Status `unknown` excludes a check from availability, incidents and key figures (e.g. the start-up checks of radar hail on 10 Nov 2026) |
 | `tests/` | Tests without network, run by the workflow before every check (`npm test`). `cases.json` holds shared cases of the rating rules, which exist twice: in `scripts/ogd_monitor.py` and in `src/rules.mjs`. A rule change needs both files and a case in `cases.json`. |
-| `seed/` | Initial history (from 10 Nov 2026), used once when the branch `monitor-data` does not exist yet |
+| `seed/` | Initial history (from 10 Nov 2026), used only when neither `monitor-data` nor `monitor-archive` exists |
 | `.github/workflows/status.yml` | Check, history, build and deployment |
 
 ## What is measured
@@ -100,6 +100,8 @@ At the first check of a month, the workflow archives the previous calendar month
 `first_check`, `checks` and `complete` show how well the month is covered: `complete` is false if the history does not reach back to the start of the month, as for November 2026 (monitoring since 10 November). An existing month is never overwritten. If the first run of a month fails, the next run archives it; the 35-day history leaves a few days for that.
 
 The branch is never force-pushed and grows by one commit per month: `https://github.com/MeteoSwiss/opendata-status/tree/monitor-archive`.
+
+Before every check, `scripts/restore_history.py` adds archived checks that are missing in the history. Normally it adds nothing; if the branch `monitor-data` is lost or reset, the archived months still within the 35-day retention come back. Checks of the current month are only on `monitor-data` and cannot be restored.
 
 <!-- ## Setup
 
