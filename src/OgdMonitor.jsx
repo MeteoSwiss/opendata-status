@@ -3,7 +3,9 @@ import config from '../config.json';
 import strings from './strings';
 import styles from './styles.module.css';
 import {currentStatus} from './rules.mjs';
-import {fetchJson, measureWithDeadline} from './stac.mjs';
+import {fetchJson, measureWithDeadline, probeApi} from './stac.mjs';
+import {apiState} from './apiStatus.mjs';
+import ApiBanner from './ApiBanner';
 import {fmtAge, fmtClock, fmtTime, segments} from './format';
 import Strip from './Strip';
 import Incidents from './Incidents';
@@ -140,6 +142,21 @@ export default function OgdMonitor({locale = 'en', dataUrl = DEFAULT_DATA_URL, r
     });
   }, []);
 
+  // direct check of the STAC API for the banner; firstFailedAt: start of the current run of failed probes
+  const [probe, setProbe] = useState(null);
+  const probeRunning = useRef(false);
+  const loadProbe = useCallback(async () => {
+    if (probeRunning.current) return;
+    probeRunning.current = true;
+    try {
+      const r = await probeApi(config.stac_api);
+      setProbe((prev) => ({...r, firstFailedAt: r.ok ? null : (prev && !prev.ok && prev.firstFailedAt) || r.at}));
+    } finally {
+      probeRunning.current = false;
+      setNow(new Date());
+    }
+  }, []);
+
   const historyRunning = useRef(false);
   const loadHistory = useCallback(async () => {
     if (historyRunning.current) return;
@@ -162,7 +179,7 @@ export default function OgdMonitor({locale = 'en', dataUrl = DEFAULT_DATA_URL, r
   }, [dataUrl]);
 
   useEffect(() => {
-    const refresh = () => { setNow(new Date()); loadLive(); loadHistory(); };
+    const refresh = () => { setNow(new Date()); loadLive(); loadHistory(); loadProbe(); };
     refresh();
     const tick = setInterval(() => setNow(new Date()), TICK_MS);
     const poll = setInterval(refresh, refreshMinutes * 60e3);
@@ -171,7 +188,7 @@ export default function OgdMonitor({locale = 'en', dataUrl = DEFAULT_DATA_URL, r
     const onVisible = () => { if (document.visibilityState === 'visible') refresh(); };
     document.addEventListener('visibilitychange', onVisible);
     return () => { clearInterval(tick); clearInterval(poll); document.removeEventListener('visibilitychange', onVisible); };
-  }, [loadLive, loadHistory, refreshMinutes]);
+  }, [loadLive, loadHistory, loadProbe, refreshMinutes]);
 
   const rows = useMemo(() => {
     const latestByKey = Object.fromEntries(((history && history.latest) || []).map((x) => [x.key, x]));
@@ -239,6 +256,7 @@ export default function OgdMonitor({locale = 'en', dataUrl = DEFAULT_DATA_URL, r
 
   const hist = history || {summary: [], items: []};
   const incidents = (history && history.incidents) || [];
+  const api = apiState({probe, live, incidents, now, liveMaxMs});
   const byKey = Object.fromEntries(rows.map((r) => [r.c.key, r]));
   const allChecks = [...hist.summary.map((h) => +new Date(h.checked))];
   const firstEver = allChecks.length ? new Date(Math.min(...allChecks)) : now;
@@ -361,6 +379,7 @@ export default function OgdMonitor({locale = 'en', dataUrl = DEFAULT_DATA_URL, r
 
   return (
     <div className={styles.monitor}>
+      <ApiBanner state={api} t={t} />
       <div className={styles.headline}>
         <span className={`${styles.bigdot} ${styles[dotCls]}`} aria-hidden="true" />
         <div>

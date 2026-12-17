@@ -173,3 +173,24 @@ function fetchAllItems(api, id) {
 export function fetchJson(url) {
   return request(url);
 }
+
+// Direct check of the STAC API (landing page), for the banner about the API itself (apiStatus.mjs).
+// One retry after `retryMs`, so that a single lost request does not raise an alarm.
+// Returns {ok, ms, at, error}; never rejects.
+export async function probeApi(api, {timeoutMs = 10e3, retryMs = 5e3} = {}) {
+  const once = async () => {
+    const start = Date.now();
+    try {
+      await request(`${api}/`, {}, (r) => r.json(), timeoutMs);
+      return {ok: true, ms: Date.now() - start};
+    } catch (err) {
+      return {ok: false, ms: Date.now() - start, error: String((err && err.message) || err)};
+    }
+  };
+  let r = await once();
+  if (!r.ok && retryMs >= 0) {
+    await new Promise((resolve) => setTimeout(resolve, retryMs));
+    r = await once();
+  }
+  return {...r, at: new Date()};
+}

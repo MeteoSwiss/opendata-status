@@ -342,3 +342,18 @@
   .availTable .num { white-space: normal; }
   .availTable td:first-child { hyphens: auto; overflow-wrap: anywhere; }
 }
+
+/* Banner about the STAC API itself (ApiBanner.jsx) */
+.apiBanner {
+  border-left: 4px solid var(--m-amber);
+  background: #fdf5ea;
+  padding: 12px 16px;
+  margin: 0 0 24px;
+  font-size: 15px;
+}
+.apiBanner p + p { margin-top: 6px !important; }
+.apiDown { border-left-color: var(--m-red); background: #fdecee; }
+.apiLimited { border-left-color: var(--m-amber); background: #fdf5ea; }
+.apiResolved { border-left-color: var(--m-green); background: #edf7f2; }
+.apiTitle { font-weight: 650; }
+.apiAuto { font-size: 13px; color: var(--m-muted); }

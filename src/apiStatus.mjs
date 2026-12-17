@@ -1,0 +1,54 @@
+// State of the STAC API itself, for the banner at the top of the page (src/ApiBanner.jsx).
+// Pure functions without network access, so that the rules can be tested (tests/apiStatus.test.mjs).
+//
+// Three sources:
+//   - probe: the browser asks the API's landing page directly (src/stac.mjs, probeApi), with one retry
+//   - live: the live queries per dataset (a share of failed queries points at the API, not at datasets)
+//   - incidents: incidents.json of the scheduled check; layer "catalog" means nearly all datasets
+//
+// Result: {level: 'down' | 'limited' | 'resolved' | null, since, incident}
+
+// A probe counts for this long (the page probes on load and every refresh, i.e. every 5 minutes)
+export const PROBE_MAX_MS = 15 * 60e3;
+// An answer slower than this counts as limited availability
+export const SLOW_MS = 5e3;
+// Share of failed live queries from which the API counts as limited, and as down without a probe
+export const LIMITED_SHARE = 0.25;
+export const DOWN_SHARE = 0.8;
+// The live share is only used from this many datasets with a result
+export const MIN_LIVE = 3;
+// «Resolved» is shown for this long after the end of an incident of the STAC API
+export const RESOLVED_MS = 60 * 60e3;
+
+// Share of datasets whose latest live query failed (failure newer than the last success and still current)
+export function liveFailShare(live, now, maxMs) {
+  const recent = Object.values(live || {}).filter((x) => {
+    const at = Math.max(+x.failedAt || 0, +x.measuredAt || 0);
+    return at && now - at <= maxMs;
+  });
+  if (recent.length < MIN_LIVE) return null;
+  const failed = recent.filter((x) => x.failedAt && (!x.measuredAt || x.failedAt > x.measuredAt));
+  return failed.length / recent.length;
+}
+
+export function apiState({probe, live, incidents, now, liveMaxMs}) {
+  const list = incidents || [];
+  const catalog = list.find((x) => x.layer === 'catalog' && x.ongoing);
+  const probeOk = probe && now - probe.at <= PROBE_MAX_MS ? probe : null;
+  const share = liveFailShare(live, now, liveMaxMs);
+  const since = (detected) => (catalog ? new Date(catalog.start) : detected || null);
+
+  if (probeOk && !probeOk.ok) return {level: 'down', since: since(probeOk.firstFailedAt), incident: catalog || null};
+  // no current probe (yet): nearly all live queries failing is enough
+  if (!probeOk && share !== null && share >= DOWN_SHARE) return {level: 'down', since: since(null), incident: catalog || null};
+  // reachable, but slow, many queries failing, or the scheduled check still sees an incident
+  if ((probeOk && probeOk.ms > SLOW_MS) || (share !== null && share >= LIMITED_SHARE) || catalog) {
+    return {level: 'limited', since: since(null), incident: catalog || null};
+  }
+  // recently ended incident of the STAC API: say that it is over
+  const ended = list
+    .filter((x) => x.layer === 'catalog' && !x.ongoing && x.end && now - new Date(x.end) <= RESOLVED_MS)
+    .sort((a, b) => new Date(b.end) - new Date(a.end))[0];
+  if (ended) return {level: 'resolved', since: new Date(ended.start), end: new Date(ended.end), incident: ended};
+  return {level: null};
+}
