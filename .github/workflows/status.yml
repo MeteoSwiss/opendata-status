@@ -68,14 +68,20 @@ jobs:
       - name: Test
         run: |
           python3 -m unittest discover -s tests
-          node --test tests/cases.test.mjs tests/stac.test.mjs
+          node --test tests/cases.test.mjs tests/stac.test.mjs tests/apiStatus.test.mjs
       
+      # When the STAC API is not reachable at all, the check writes nothing and fails. The page is
+      # still built and deployed with the previous history, so that changes to the page (e.g. the
+      # banner about the STAC API) go live during an outage too.
       - name: Run check
+        id: check
+        continue-on-error: true
         env:
           REARCHIVE: ${{ inputs.rearchive }}
         run: python3 scripts/ogd_monitor.py --config config.json --data data --archive archive ${REARCHIVE:+--rearchive "$REARCHIVE"}
 
       - name: Publish history to branch monitor-data
+        if: steps.check.outcome == 'success'
         working-directory: data
         run: |
           cat > README.md <<'TXT'
@@ -91,6 +97,7 @@ jobs:
           rm -rf .git README.md
 
       - name: Publish monthly archive to branch monitor-archive
+        if: steps.check.outcome == 'success'
         working-directory: archive
         env:
           REARCHIVE: ${{ inputs.rearchive }}
@@ -120,7 +127,7 @@ jobs:
         run: |
           npm ci --no-audit --no-fund
           npm run build
-          cp data/*.json dist/data/
+          cp data/*.json dist/data/ 2>/dev/null || true
 
       - uses: actions/upload-pages-artifact@v5
         with:
@@ -137,3 +144,4 @@ jobs:
       - name: Deploy
         id: deployment
         uses: actions/deploy-pages@v5
+
