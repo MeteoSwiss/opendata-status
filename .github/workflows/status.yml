@@ -40,7 +40,8 @@ jobs:
   check:
     name: Check and build
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    # longer than the check's own limit below, so that the page is still built and deployed
+    timeout-minutes: 15
     env:
       REPO_URL: https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}.git
     steps:
@@ -76,6 +77,8 @@ jobs:
       - name: Run check
         id: check
         continue-on-error: true
+        # a normal check takes 1–2 minutes; when the STAC API hangs, stop it and build the page anyway
+        timeout-minutes: 6
         env:
           REARCHIVE: ${{ inputs.rearchive }}
         run: python3 scripts/ogd_monitor.py --config config.json --data data --archive archive ${REARCHIVE:+--rearchive "$REARCHIVE"}
@@ -144,4 +147,3 @@ jobs:
       - name: Deploy
         id: deployment
         uses: actions/deploy-pages@v5
-
