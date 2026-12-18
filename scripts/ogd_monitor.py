@@ -593,6 +593,24 @@ def classify(item_cfg, now, updated=None, ref=None, available=None):
     return ("ok" if lat <= okm else "warn" if lat <= warnm else "bad"), lat
 
 
+def apply_incident_notes(path, incidents):
+    """Attach notes written by hand (e.g. the known cause) to the datasets of incidents.
+
+    incident-notes.json lists entries {incident, key, text}: `incident` is the incident id
+    (also the deep link #incident-<id>), `key` the dataset, `text` the note per language
+    (de/fr/it/en; missing languages fall back to en). Notes of incidents no longer in the list
+    have no effect, so the file can be emptied once they have left it."""
+    if not path or not os.path.exists(path):
+        return
+    data = load(path)
+    notes = {(n["incident"], n["key"]): n["text"] for n in (data.get("items", []) if isinstance(data, dict) else [])}
+    for inc in incidents:
+        for d in inc["datasets"]:
+            text = notes.get((inc["id"], d["key"]))
+            if text:
+                d["note"] = text
+
+
 def apply_corrections(cfg, path, history, history_items):
     """Overwrite history entries that were measured wrongly, and recount their checks.
 
@@ -1065,6 +1083,8 @@ def main():
             json.dump(data, f, ensure_ascii=False, **({"separators": (",", ":")} if compact else {"indent": 1}))
 
     incidents = build_incidents(cfg, history_items, now, api=api)
+    apply_incident_notes(os.path.join(os.path.dirname(os.path.abspath(args.config)), "incident-notes.json"),
+                         incidents["incidents"])
     avail = availability(cfg, history_items, incidents["incidents"], now)
     for row in rows:
         if row["key"] in avail:

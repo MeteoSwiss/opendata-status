@@ -45,8 +45,16 @@ function affected(x, byKey, name, t) {
     .join(', ');
 }
 
+// Note written by hand (incident-notes.json), in the page language; web addresses become links
+function noteText(text, locale) {
+  const s = text[locale] || text.en || '';
+  return s.split(/(https?:\/\/[^\s)]+[^\s).,;])/).map((part, i) => (
+    i % 2 ? <a key={i} href={part} target="_blank" rel="noopener noreferrer">{part.replace(/^https?:\/\//, '')}</a> : part
+  ));
+}
+
 // Incidents of the last 30 days, built by the scheduled check from the history (incidents.json)
-export default function Incidents({incidents, byKey, name, t}) {
+export default function Incidents({incidents, byKey, name, t, locale}) {
   const [all, setAll] = useState(false);
   const [target, setTarget] = useState(() => (typeof window === 'undefined' ? '' : window.location.hash.slice(1)));
   useEffect(() => {
@@ -95,10 +103,11 @@ export default function Incidents({incidents, byKey, name, t}) {
                   : x.datasets.some((d) => d.backfill) ? null : t.reasons.unknown,
                 ...details.slice(0, 2),
               ].filter(Boolean).join(' · '))}</p>
-              {x.datasets.some((d) => d.backfill) && (
+              {x.datasets.some((d) => d.backfill || d.note) && (
                 <ul className={styles.backfill}>
-                  {x.datasets.filter((d) => d.backfill).map((d) => (
-                    <li key={d.key}>{byKey[d.key] ? name(byKey[d.key].c) : d.key}{t.bf.colon}{describeBackfill(d.backfill, t)}</li>
+                  {x.datasets.filter((d) => d.backfill || d.note).map((d) => (
+                    <li key={d.key}>{byKey[d.key] ? name(byKey[d.key].c) : d.key}{t.bf.colon}
+                      {d.note ? noteText(d.note, locale) : describeBackfill(d.backfill, t)}</li>
                   ))}
                 </ul>
               )}
