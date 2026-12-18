@@ -29,6 +29,12 @@ export function fmtRange(start, end, t) {
   return `${fmtTime(start, t)} – ${end ? fmtTime(end, t) : ''}`;
 }
 
+// Seconds of a measured response time: one decimal below 10 s («0,3 s»), whole seconds above («25 s»)
+export function fmtSec(ms, t) {
+  const s = ms / 1000;
+  return `${(s < 10 ? Math.round(s * 10) / 10 : Math.round(s)).toLocaleString(t.intl)}\u00a0s`;
+}
+
 export function fmtClock(date, t) {
   return new Date(date).toLocaleTimeString(t.intl, {timeZone: 'Europe/Zurich', hour: '2-digit', minute: '2-digit'});
 }

@@ -406,7 +406,7 @@ export default function OgdMonitor({locale = 'en', dataUrl = DEFAULT_DATA_URL, r
 
   return (
     <div className={styles.monitor}>
-      <ApiBanner state={api} t={t} />
+      <ApiBanner state={api} t={t} lastCheck={lastCheck} now={now} />
       <div className={styles.headline}>
         <span className={`${styles.bigdot} ${styles[dotCls]}`} aria-hidden="true" />
         <div>

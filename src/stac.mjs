@@ -177,20 +177,47 @@ export function fetchJson(url) {
 // Direct check of the STAC API (landing page), for the banner about the API itself (apiStatus.mjs).
 // One retry after `retryMs`, so that a single lost request does not raise an alarm.
 // Returns {ok, ms, at, error}; never rejects.
-export async function probeApi(api, {timeoutMs = 10e3, retryMs = 5e3} = {}) {
-  const once = async () => {
-    const start = Date.now();
-    try {
-      await request(`${api}/`, {}, (r) => r.json(), timeoutMs);
-      return {ok: true, ms: Date.now() - start};
-    } catch (err) {
-      return {ok: false, ms: Date.now() - start, error: String((err && err.message) || err)};
-    }
-  };
-  let r = await once();
-  if (!r.ok && retryMs >= 0) {
-    await new Promise((resolve) => setTimeout(resolve, retryMs));
-    r = await once();
+// A small file on the same storage as the data files, for the download test of the probe
+export const PROBE_FILE = `${FILES}/ch.meteoschweiz.ogd-smn/ogd-smn_meta_stations.csv`;
+export const PROBE_COLLECTION = 'ch.meteoschweiz.ogd-smn';
+
+// One part of the probe: {ok, ms, status (HTTP code of a failure), timeout, error}
+async function probePart(fn, timeoutMs) {
+  const start = Date.now();
+  try {
+    await fn(timeoutMs);
+    return {ok: true, ms: Date.now() - start};
+  } catch (err) {
+    const error = String((err && err.message) || err);
+    const code = /HTTP (\d+)/.exec(error);
+    const ms = Date.now() - start;
+    return {ok: false, ms, status: code ? +code[1] : null, timeout: !code && ms >= timeoutMs - 50, error};
   }
-  return {...r, at: new Date()};
+}
+
+// Direct check of the STAC API for the banner, three parts in parallel, as users meet them:
+//   catalog: landing page (also decides "reachable"), search: one POST /search, download: first kB of a file.
+// On 17 Dec 2026 the landing page was slow, the search mostly answered 503 after 30 s and downloads
+// worked normally: the banner names each part, so that users know what still works.
+// With one retry when the catalog does not answer. Never rejects.
+export async function probeApi(api, {timeoutMs = 10e3, partTimeoutMs = 35e3, retryMs = 5e3,
+  collection = PROBE_COLLECTION, file = PROBE_FILE} = {}) {
+  const once = async () => {
+    const [catalog, search, download] = await Promise.all([
+      probePart((ms) => request(`${api}/`, {}, (r) => r.json(), ms), timeoutMs),
+      probePart((ms) => request(`${api}/search`, {
+        method: 'POST', headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({collections: [collection], limit: 1}),
+      }, (r) => r.json(), ms), partTimeoutMs),
+      probePart((ms) => request(file, {headers: {Range: 'bytes=0-1023'}}, (r) => r.arrayBuffer(), ms), partTimeoutMs),
+    ]);
+    return {catalog, search, download};
+  };
+  let parts = await once();
+  if (!parts.catalog.ok && retryMs >= 0) {
+    await new Promise((resolve) => setTimeout(resolve, retryMs));
+    parts = await once();
+  }
+  const {ok, ms, error} = parts.catalog;
+  return {ok, ms, ...(error ? {error} : {}), parts, at: new Date()};
 }
