@@ -20,7 +20,7 @@ Per dataset one of two metrics (`metric`):
 
 ### `age` – time since the newest data were published
 
-Usually the item's last update. With `"source": {"kind": "newest_asset"}`: creation time of the newest file (radar hail).
+Usually the item's last update. With `"source": {"kind": "newest_asset"}`: creation time of the newest file, whatever its product (currently not used: in a collection with several products, a punctual product hides a delayed one).
 
 **Forecast models** (ICON-CH1/-CH2, KENDA-CH1; `run_check`, scheduled check only):
 
@@ -32,6 +32,7 @@ Usually the item's last update. With `"source": {"kind": "newest_asset"}`: creat
 ### `latency` – time from reference time to availability
 
 - **Reference time**: from the file name (radar, local forecasts) or the newest `reference_timestamp` in a station's `*_now.csv` (single stations, pollen).
+- **One entry per product**: collections with several products (radar precipitation RZC/TZC/CPC, radar hail BZC/MZC) get one entry per file name prefix, so that a delay of one product is not hidden by another.
 - **Availability**: `created` / `updated` time of the file on the STAC API. HTTP `Last-Modified` is only a fallback, as some files are rewritten without new data.
 - `"complete_run": true` – latency until the *last* file of a model run is available.
 - `"aggregate": "median"` – latency of the median station among all current stations (pollen).
