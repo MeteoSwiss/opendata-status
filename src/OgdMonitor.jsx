@@ -4,7 +4,7 @@ import strings from './strings';
 import styles from './styles.module.css';
 import {currentStatus} from './rules.mjs';
 import {fetchJson, measureWithDeadline, probeApi} from './stac.mjs';
-import {apiState} from './apiStatus.mjs';
+import {apiState, probeFinding} from './apiStatus.mjs';
 import {providerName, serviceForHost} from './statusPages.mjs';
 import ApiBanner from './ApiBanner';
 import {fmtAge, fmtClock, fmtTime, segments} from './format';
@@ -34,6 +34,10 @@ const TICK_MS = 30e3;
 // The latest scheduled check counts for this long (it runs every 15 minutes; GitHub may delay scheduled runs); also the limit after
 // which the page says that the scheduled check has stopped.
 const CHECK_MAX_MS = 60 * 60e3;
+// back on the page after this long (sleep, tab in the background): treat it as waking up
+const WAKE_AFTER_MS = 2 * 60e3;
+// and give the network this long to reconnect before querying
+const WAKE_DELAY_MS = 3e3;
 const KNOWN = ['ok', 'warn', 'bad'];
 const GROUPS = ['A', 'B', 'C', 'D', 'E'];
 
@@ -219,13 +223,18 @@ export default function OgdMonitor({locale = 'en', dataUrl = DEFAULT_DATA_URL, r
 
   // direct check of the STAC API for the banner; firstFailedAt: start of the current run of failed probes
   const [probe, setProbe] = useState(null);
+  // network of the device (navigator.onLine) and the last return to the page after a longer absence
+  const [offline, setOffline] = useState(() => typeof navigator !== 'undefined' && navigator.onLine === false);
+  const [wokeAt, setWokeAt] = useState(null);
   const probeRunning = useRef(false);
   const loadProbe = useCallback(async () => {
     if (probeRunning.current) return;
     probeRunning.current = true;
     try {
       const r = await probeApi(config.stac_api);
-      setProbe((prev) => ({...r, firstFailedAt: r.ok ? null : (prev && !prev.ok && prev.firstFailedAt) || r.at}));
+      // streak: probes in a row with a finding; the banner needs two (apiStatus.mjs, CONFIRM_PROBES)
+      setProbe((prev) => ({...r, firstFailedAt: r.ok ? null : (prev && !prev.ok && prev.firstFailedAt) || r.at,
+        streak: probeFinding(r) ? ((prev && probeFinding(prev) && prev.streak) || 0) + 1 : 0}));
     } finally {
       probeRunning.current = false;
       setNow(new Date());
@@ -262,10 +271,32 @@ export default function OgdMonitor({locale = 'en', dataUrl = DEFAULT_DATA_URL, r
     const tick = setInterval(() => setNow(new Date()), TICK_MS);
     const poll = setInterval(refresh, refreshMinutes * 60e3);
     // timers are throttled in background tabs and stop while the computer sleeps:
-    // when the page becomes visible again, rate at the current time and query at once
-    const onVisible = () => { if (document.visibilityState === 'visible') refresh(); };
+    // when the page becomes visible again, rate at the current time and query soon. After a longer
+    // absence the network may still be reconnecting: wait a moment, start a new probe streak, and let
+    // failures of the first minute not count (wokeAt, apiStatus.mjs WAKE_GRACE_MS)
+    let hiddenAt = null;
+    let wakeTimer = null;
+    const onVisible = () => {
+      if (document.visibilityState !== 'visible') { hiddenAt = Date.now(); return; }
+      const away = hiddenAt ? Date.now() - hiddenAt : 0;
+      hiddenAt = null;
+      if (away < WAKE_AFTER_MS) { refresh(); return; }
+      setWokeAt(new Date());
+      setProbe((prev) => (prev ? {...prev, streak: 0} : prev));
+      clearTimeout(wakeTimer);
+      wakeTimer = setTimeout(refresh, WAKE_DELAY_MS);
+    };
+    const onOnline = () => { setOffline(false); setWokeAt(new Date()); refresh(); };
+    const onOffline = () => setOffline(true);
     document.addEventListener('visibilitychange', onVisible);
-    return () => { clearInterval(tick); clearInterval(poll); document.removeEventListener('visibilitychange', onVisible); };
+    window.addEventListener('online', onOnline);
+    window.addEventListener('offline', onOffline);
+    return () => {
+      clearInterval(tick); clearInterval(poll); clearTimeout(wakeTimer);
+      document.removeEventListener('visibilitychange', onVisible);
+      window.removeEventListener('online', onOnline);
+      window.removeEventListener('offline', onOffline);
+    };
   }, [loadLive, loadHistory, loadProbe, refreshMinutes]);
 
   const rows = useMemo(() => {
@@ -334,7 +365,7 @@ export default function OgdMonitor({locale = 'en', dataUrl = DEFAULT_DATA_URL, r
 
   const hist = history || {summary: [], items: []};
   const incidents = (history && history.incidents) || [];
-  const api = apiState({probe, live, incidents, now, liveMaxMs});
+  const api = apiState({probe, live, incidents, now, liveMaxMs, offline, wokeAt});
   const byKey = Object.fromEntries(rows.map((r) => [r.c.key, r]));
   const allChecks = [...hist.summary.map((h) => +new Date(h.checked))];
   const firstEver = allChecks.length ? new Date(Math.min(...allChecks)) : now;

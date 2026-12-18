@@ -64,7 +64,13 @@ python3 scripts/ogd_monitor.py --config config.json --data data   # one check in
   | Search | `POST /search`, one item of `ch.meteoschweiz.ogd-smn` | 35 s, so a 503 after 30 s is still recorded |
   | Download | First kB of `ogd-smn_meta_stations.csv` on data.geo.admin.ch | 35 s |
 
-  The banner (`ApiBanner.jsx`) lists each part as normal, slow (> 5 s), HTTP error or no response. If downloads work but search or catalogue do not, it says that files can still be downloaded by their URL. It also names the last complete scheduled check and warns when the values shown are older than 30 minutes. A failing or slow search or download alone is enough to show the banner; «down» is still decided by the catalogue only.
+  The banner (`ApiBanner.jsx`) lists each part as normal, slow (catalogue > 5 s, search and download > 10 s), HTTP error or no response. If downloads work but search or catalogue do not, it says that files can still be downloaded by their URL. It also names the last complete scheduled check and warns when the values shown are older than 45 minutes (GitHub starts the 15-minute check late at times: median about 23 minutes apart). A failing or slow search or download alone is enough to show the banner; «down» is still decided by the catalogue only.
+
+  To keep false alarms out (`apiStatus.mjs`):
+  - **Two probes in a row:** a finding (failed, slow, a part failing or slow) shows only when the next probe confirms it (`CONFIRM_PROBES`). A real outage therefore shows after 5 minutes at most.
+  - **Waking up:** back on the page after more than 2 minutes (sleep, background tab), the page waits 3 s before querying, starts a new probe streak and ignores failed live queries of the first minute (`WAKE_GRACE_MS`).
+  - **Offline device:** with `navigator.onLine` false the page says that the device is offline instead of blaming the STAC API.
+  - **Stale incident:** an ongoing incident of layer `catalog` from the scheduled check is ignored while the browser's own probe finds the API normal.
 - Deep links: `#group-D`, `#monitor-<key>` (e.g. `#monitor-radar-rzc`), `#incident-<id>`.
 
 ## Setup (new fork or repository)

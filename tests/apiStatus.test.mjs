@@ -2,7 +2,7 @@
 // Run: node --test tests/apiStatus.test.mjs
 import assert from 'node:assert/strict';
 import {afterEach, test} from 'node:test';
-import {apiState, liveFailShare, partState, SLOW_MS} from '../src/apiStatus.mjs';
+import {apiState, liveFailShare, partState, probeFinding, SLOW_MS, SLOW_PART_MS, WAKE_GRACE_MS} from '../src/apiStatus.mjs';
 import {probeApi} from '../src/stac.mjs';
 
 const now = new Date('2026-12-17T12:00:00Z');
@@ -21,7 +21,7 @@ test('normal: no banner', () => {
 });
 
 test('probe fails: down, since the first failed probe', () => {
-  const s = state({probe: {ok: false, ms: 10e3, at: ago(1), firstFailedAt: ago(11)}, live: live(10, 0)});
+  const s = state({probe: {ok: false, ms: 10e3, at: ago(1), firstFailedAt: ago(11), streak: 2}, live: live(10, 0)});
   assert.equal(s.level, 'down');
   assert.deepEqual(s.since, ago(11));
 });
@@ -31,7 +31,7 @@ test('no probe yet, nearly all live queries fail: down', () => {
 });
 
 test('slow probe: limited', () => {
-  assert.equal(state({probe: {ok: true, ms: SLOW_MS + 1, at: ago(1)}}).level, 'limited');
+  assert.equal(state({probe: {ok: true, ms: SLOW_MS + 1, at: ago(1), streak: 2}}).level, 'limited');
 });
 
 test('a quarter of the live queries fail: limited; a single one: nothing', () => {
@@ -49,10 +49,10 @@ test('outdated probe is ignored', () => {
 
 test('ongoing STAC API incident of the scheduled check: limited while the probe answers, start from the incident', () => {
   const inc = {id: 'x', layer: 'catalog', ongoing: true, start: ago(45).toISOString()};
-  const s = state({probe: {ok: true, ms: 300, at: ago(1)}, incidents: [inc]});
+  const s = state({incidents: [inc]});
   assert.equal(s.level, 'limited');
   assert.deepEqual(s.since, ago(45));
-  assert.equal(state({probe: {ok: false, ms: 0, at: ago(1), firstFailedAt: ago(2)}, incidents: [inc]}).since.getTime(), +ago(45));
+  assert.equal(state({probe: {ok: false, ms: 0, at: ago(1), firstFailedAt: ago(2), streak: 2}, incidents: [inc]}).since.getTime(), +ago(45));
 });
 
 test('incidents of single datasets do not raise the banner', () => {
@@ -115,13 +115,15 @@ test('probe: a part without an answer counts as timeout', async () => {
 test('part states: ok, slow, failed', () => {
   assert.equal(partState({ok: true, ms: 300}), 'ok');
   assert.equal(partState({ok: true, ms: SLOW_MS + 1}), 'slow');
+  assert.equal(partState({ok: true, ms: SLOW_MS + 1}, 'search'), 'ok');
+  assert.equal(partState({ok: true, ms: SLOW_PART_MS.search + 1}, 'search'), 'slow');
   assert.equal(partState({ok: false, ms: 30e3, status: 503}), 'failed');
   assert.equal(partState(undefined), null);
 });
 
 test('catalog fast, search failing: limited, with the measured parts', () => {
   const parts = {catalog: {ok: true, ms: 300}, search: {ok: false, ms: 30e3, status: 503}, download: {ok: true, ms: 200}};
-  const s = state({probe: {ok: true, ms: 300, at: ago(1), parts}});
+  const s = state({probe: {ok: true, ms: 300, at: ago(1), parts, streak: 2}});
   assert.equal(s.level, 'limited');
   assert.equal(s.parts, parts);
   assert.deepEqual(s.measuredAt, ago(1));
@@ -129,6 +131,42 @@ test('catalog fast, search failing: limited, with the measured parts', () => {
 
 test('slow downloads alone: limited; all parts fast: no banner', () => {
   const fast = {ok: true, ms: 300};
-  assert.equal(state({probe: {ok: true, ms: 300, at: ago(1), parts: {catalog: fast, search: fast, download: {ok: true, ms: SLOW_MS + 1}}}}).level, 'limited');
+  assert.equal(state({probe: {ok: true, ms: 300, at: ago(1), streak: 2, parts: {catalog: fast, search: fast, download: {ok: true, ms: SLOW_PART_MS.download + 1}}}}).level, 'limited');
   assert.equal(state({probe: {ok: true, ms: 300, at: ago(1), parts: {catalog: fast, search: fast, download: fast}}}).level, null);
+});
+
+// Less noise (Dec 2026): findings need two probes in a row; wake-up and offline are not API outages
+
+test('a single failed or slow probe raises no banner; the second in a row does', () => {
+  const failed = {ok: false, ms: 10e3, at: ago(1), firstFailedAt: ago(6)};
+  assert.equal(state({probe: {...failed, streak: 1}, live: live(10, 0)}).level, null);
+  assert.equal(state({probe: {...failed, streak: 2}, live: live(10, 0)}).level, 'down');
+  const slow = {ok: true, ms: SLOW_MS + 1, at: ago(1)};
+  assert.equal(state({probe: {...slow, streak: 1}}).level, null);
+});
+
+test('search slower than 5 s but within its own limit: no finding', () => {
+  const fast = {ok: true, ms: 300};
+  const p = {ok: true, ms: 300, at: ago(1), streak: 2, parts: {catalog: fast, search: {ok: true, ms: 8e3}, download: fast}};
+  assert.equal(probeFinding(p), false);
+  assert.equal(state({probe: p}).level, null);
+});
+
+test('offline device: own banner, never an API outage', () => {
+  assert.equal(state({offline: true, probe: {ok: false, ms: 0, at: ago(1), streak: 3}, live: live(0, 10)}).level, 'offline');
+});
+
+test('failures right after waking up do not count; later ones do', () => {
+  const woke = ago(1);
+  const justAfter = Object.fromEntries(Array.from({length: 10}, (_, i) => [`f${i}`, {failedAt: new Date(+woke + 10e3)}]));
+  assert.equal(state({live: justAfter, wokeAt: woke}).level, null);
+  const later = Object.fromEntries(Array.from({length: 10}, (_, i) => [`f${i}`, {failedAt: ago(1)}]));
+  assert.equal(state({live: later, wokeAt: new Date(+ago(1) - WAKE_GRACE_MS - 1e3)}).level, 'down');
+});
+
+test('ongoing incident of the scheduled check is ignored while the browser probe finds the API normal', () => {
+  const inc = {id: 'x', layer: 'catalog', ongoing: true, start: ago(45).toISOString()};
+  assert.equal(state({probe: {ok: true, ms: 300, at: ago(1)}, live: live(10, 0), incidents: [inc]}).level, null);
+  // without a current probe the incident still shows
+  assert.equal(state({incidents: [inc]}).level, 'limited');
 });
