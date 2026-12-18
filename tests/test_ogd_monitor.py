@@ -228,6 +228,26 @@ def row(key, checked, status, reason=None, detail=None):
     return r
 
 
+class IncidentNotes(unittest.TestCase):
+    def test_note_attached_to_its_dataset_only(self):
+        incs = [{"id": "20261217T133919Z-x", "datasets": [{"key": "x"}, {"key": "y"}]},
+                {"id": "20261210T000000Z-y", "datasets": [{"key": "y"}]}]
+        notes = {"items": [{"incident": "20261217T133919Z-x", "key": "y", "text": {"en": "Cause"}},
+                           {"incident": "20261101T000000Z-z", "key": "z", "text": {"en": "Gone"}}]}
+        with tempfile.TemporaryDirectory() as d:
+            path = os.path.join(d, "incident-notes.json")
+            with open(path, "w") as f:
+                json.dump(notes, f)
+            m.apply_incident_notes(path, incs)
+        self.assertEqual(incs[0]["datasets"], [{"key": "x"}, {"key": "y", "note": {"en": "Cause"}}])
+        self.assertEqual(incs[1]["datasets"], [{"key": "y"}])
+
+    def test_missing_file_is_fine(self):
+        incs = [{"id": "a", "datasets": [{"key": "x"}]}]
+        m.apply_incident_notes("/nonexistent/incident-notes.json", incs)
+        self.assertEqual(incs[0]["datasets"], [{"key": "x"}])
+
+
 class BuildIncidents(unittest.TestCase):
     cfg = {"items": [{"key": k, "ok_max_min": 10} for k in "abcde"] + [{"key": "s", "ok_max_min": None}]}
     now = t("2026-11-24T12:00")

@@ -479,7 +479,7 @@ export default function OgdMonitor({locale = 'en', dataUrl = DEFAULT_DATA_URL, r
         </div>
       </div>
 
-      <Incidents incidents={history && history.incidents} byKey={byKey} name={name} t={t} />
+      <Incidents incidents={history && history.incidents} byKey={byKey} name={name} t={t} locale={locale} />
 
       <Availability rows={rows.filter((r) => r.avail && r.c.show_availability)} name={name} locale={locale} now={now} t={t} />
 

@@ -17,6 +17,7 @@ How up to date the MeteoSwiss open data are on the [STAC API](https://data.geo.a
 | `static/` | Copied into the page as is: MeteoSwiss logos per language and favicon (from [MeteoSwiss/opendata](https://github.com/MeteoSwiss/opendata), the documentation) |
 | `scripts/ogd_monitor.py` | Check for the history (Python standard library only) |
 | `corrections.json` | Corrections of history entries that were measured wrongly; applied on every run, can be emptied once its entries are older than 35 days. Status `unknown` excludes a check from availability, incidents and key figures (e.g. the start-up checks of radar hail on 10 Nov 2026) |
+| `incident-notes.json` | Notes written by hand for a dataset of an incident (e.g. the known cause), per language; attached on every run (`note` in `incidents.json`) and shown under the incident. Entries name the incident id (as in the deep link `#incident-<id>`) and the dataset key; they can be removed once the incident is older than 30 days |
 | `tests/` | Tests without network, run by the workflow before every check (`npm test`). `cases.json` holds shared cases of the rating rules, which exist twice: in `scripts/ogd_monitor.py` and in `src/rules.mjs`. A rule change needs both files and a case in `cases.json`. |
 | `seed/` | Initial history (from 10 Nov 2026), used once when the branch `monitor-data` does not exist yet |
 | `.github/workflows/status.yml` | Check, history, build and deployment |

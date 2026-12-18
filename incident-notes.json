@@ -1,0 +1,15 @@
+{
+ "description": "Notes written by hand for datasets of incidents, e.g. the known cause. Applied on every run by scripts/ogd_monitor.py and shown on the page under the incident. incident: incident id (deep link #incident-<id>); key: dataset; text: note per language (missing languages fall back to en). Entries of incidents older than 30 days have no effect and can be removed.",
+ "items": [
+  {
+   "incident": "20261217T133919Z-forecasting-icon-ch1",
+   "key": "satellite-derived-grid",
+   "text": {
+    "en": "No updated data were available. Reason: Input data were missing due to an incident at ECMWF (see status: https://status.ecmwf.int).",
+    "de": "Es waren keine aktualisierten Daten verfügbar. Grund: Eingangsdaten fehlten wegen eines Vorfalls beim ECMWF (siehe Status: https://status.ecmwf.int).",
+    "fr": "Aucune donnée actualisée n’était disponible. Raison : des données d’entrée manquaient en raison d’un incident à l’ECMWF (voir le statut : https://status.ecmwf.int).",
+    "it": "Non erano disponibili dati aggiornati. Motivo: mancavano dati di input a causa di un incidente presso l’ECMWF (vedi stato: https://status.ecmwf.int)."
+   }
+  }
+ ]
+}
