@@ -4,8 +4,9 @@ import {fmtClock, fmtRange, fmtSec, fmtTime} from './format';
 import styles from './styles.module.css';
 
 const FSDI_STATUS = 'https://docs.geo.admin.ch/page/status-page.html';
-// The scheduled check runs every 15 minutes: an older last check means the values below may be out of date
-const LAST_CHECK_STALE_MS = 30 * 60e3;
+// The scheduled check is due every 15 minutes, but GitHub starts it late at times (median about 23,
+// often up to 40 minutes apart): only an older last check means the values below may be out of date
+const LAST_CHECK_STALE_MS = 45 * 60e3;
 const PARTS = ['search', 'catalog', 'download'];
 
 // Banner about the STAC API itself (state from apiStatus.mjs): down, limited, or recently resolved.
@@ -20,6 +21,16 @@ export default function ApiBanner({state, t, lastCheck, now}) {
     <> <a href={`#incident-${state.incident.id}`}>{a.details}</a>.</>
   );
 
+  // the device itself has no network: say so instead of blaming the STAC API
+  if (state.level === 'offline') {
+    return (
+      <div className={`${styles.apiBanner} ${styles.apiOffline}`} role="status">
+        <p className={styles.apiTitle}>{a.offlineTitle}</p>
+        <p>{a.offlineLead}</p>
+      </div>
+    );
+  }
+
   if (state.level === 'resolved') {
     return (
       <div className={`${styles.apiBanner} ${styles.apiResolved}`} role="status">
@@ -31,9 +42,9 @@ export default function ApiBanner({state, t, lastCheck, now}) {
 
   const down = state.level === 'down';
   const parts = state.parts || null;
-  const st = (k) => (parts ? partState(parts[k]) : null);
-  const describe = (p) => {
-    const s = partState(p);
+  const st = (k) => (parts ? partState(parts[k], k) : null);
+  const describe = (p, k) => {
+    const s = partState(p, k);
     if (s === 'ok') return a.partOk(fmtSec(p.ms, t));
     if (s === 'slow') return a.partSlow(fmtSec(p.ms, t));
     if (p.status) return a.partError(p.status, fmtSec(p.ms, t));
@@ -55,9 +66,9 @@ export default function ApiBanner({state, t, lastCheck, now}) {
       {parts && (
         <ul className={styles.apiParts}>
           {PARTS.filter((k) => parts[k]).map((k) => (
-            <li key={k} className={styles[`part_${partState(parts[k])}`]}>
+            <li key={k} className={styles[`part_${partState(parts[k], k)}`]}>
               <strong>{a.part[k][0]}</strong>
-              {a.part[k][1] && <> (<code>{a.part[k][1]}</code>)</>}{a.colon}{describe(parts[k])}
+              {a.part[k][1] && <> (<code>{a.part[k][1]}</code>)</>}{a.colon}{describe(parts[k], k)}
             </li>
           ))}
         </ul>

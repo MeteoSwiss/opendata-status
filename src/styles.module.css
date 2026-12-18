@@ -355,6 +355,7 @@
 .apiDown { border-left-color: var(--m-red); background: #fdecee; }
 .apiLimited { border-left-color: var(--m-amber); background: #fdf5ea; }
 .apiResolved { border-left-color: var(--m-green); background: #edf7f2; }
+.apiOffline { border-left-color: var(--m-unknown); background: #f2f4f6; }
 .apiTitle { font-weight: 650; }
 .apiAuto { font-size: 13px; color: var(--m-muted); }
 /* parts of the STAC API measured by the browser: search, catalog, downloads */
