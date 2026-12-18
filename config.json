@@ -376,6 +376,30 @@
    "show_availability": true
   },
   {
+   "key": "radar-tzc",
+   "collection": "ch.meteoschweiz.ogd-radar-precip",
+   "group": "D",
+   "metric": "latency",
+   "source": {
+    "kind": "asset_name",
+    "prefix": "tzc",
+    "time": "yyjjjhhmm"
+   },
+   "interval": "5min",
+   "interval_min": 5,
+   "ok_max_min": 5,
+   "warn_max_min": 15,
+   "realtime": true,
+   "name": {
+    "en": "Radar precipitation Side View TZC",
+    "de": "Radar Niederschlag Side View TZC",
+    "fr": "Radar précipitations Side View TZC",
+    "it": "Radar precipitazioni Side View TZC"
+   },
+   "doc": "/d-radar-data/d1-precipitation-radar-products",
+   "show_availability": true
+  },
+  {
    "key": "radar-cpc",
    "collection": "ch.meteoschweiz.ogd-radar-precip",
    "group": "D",
@@ -403,27 +427,48 @@
    "key": "radar-hail",
    "collection": "ch.meteoschweiz.ogd-radar-hail",
    "group": "D",
-   "metric": "age",
+   "metric": "latency",
+   "source": {
+    "kind": "asset_name",
+    "prefix": "bzc",
+    "time": "yyjjjhhmm"
+   },
    "interval": "5min",
-   "ok_max_min": 15,
-   "warn_max_min": 60,
+   "interval_min": 5,
+   "ok_max_min": 5,
+   "warn_max_min": 15,
    "realtime": true,
    "name": {
-    "en": "Radar hail",
-    "de": "Radar Hagel",
-    "fr": "Radar grêle",
-    "it": "Radar grandine"
+    "en": "Radar hail POH BZC",
+    "de": "Radar Hagel POH BZC",
+    "fr": "Radar grêle POH BZC",
+    "it": "Radar grandine POH BZC"
    },
    "doc": "/d-radar-data/d3-hail-radar-products",
+   "show_availability": true
+  },
+  {
+   "key": "radar-hail-mzc",
+   "collection": "ch.meteoschweiz.ogd-radar-hail",
+   "group": "D",
+   "metric": "latency",
    "source": {
-    "kind": "newest_asset"
+    "kind": "asset_name",
+    "prefix": "mzc",
+    "time": "yyjjjhhmm"
    },
-   "backfill": {
-    "prefix": "bzc",
-    "time": "yyjjjhhmm",
-    "interval_min": 5,
-    "unit": "image"
+   "interval": "5min",
+   "interval_min": 5,
+   "ok_max_min": 5,
+   "warn_max_min": 15,
+   "realtime": true,
+   "name": {
+    "en": "Radar hail MESHS MZC",
+    "de": "Radar Hagel MESHS MZC",
+    "fr": "Radar grêle MESHS MZC",
+    "it": "Radar grandine MESHS MZC"
    },
+   "doc": "/d-radar-data/d3-hail-radar-products",
    "show_availability": true
   },
   {
