@@ -10,7 +10,7 @@ const PAGE = {
   de: {intro: 'Sind die offenen Daten von MeteoSchweiz vollständig und rechtzeitig verfügbar, und sind die STAC API (BGDI) und der S3-Speicher am CSCS operationell?', docs: 'Dokumentation', source: 'Quellcode', lang: 'Sprache', home: 'Open Data Status, Startseite', nav: 'Hauptnavigation'},
   fr: {intro: 'Les données ouvertes de MétéoSuisse sont-elles complètes et disponibles à temps, et l’API STAC (IFDG) et le stockage S3 du CSCS sont-ils opérationnels ?', docs: 'Documentation', source: 'Code source', lang: 'Langue', home: 'Open Data Status, page d’accueil', nav: 'Navigation principale'},
   it: {intro: 'I dati aperti di MeteoSvizzera sono completi e disponibili in tempo, e l’API STAC (IFDG) e lo storage S3 del CSCS sono operativi?', docs: 'Documentazione', source: 'Codice sorgente', lang: 'Lingua', home: 'Open Data Status, pagina iniziale', nav: 'Navigazione principale'},
-  en: {intro: 'Are MeteoSwiss open data complete and on time, and are the STAC API (FSDI) and the S3 storage at CSCS operational?', docs: 'Documentation', source: 'Source code', lang: 'Language', home: 'Open Data Status, home', nav: 'Main navigation'},
+  en: {intro: 'Are MeteoSwiss’ open data complete and on time, and are the STAC API (FSDI) and the S3 storage at CSCS operational?', docs: 'Documentation', source: 'Source code', lang: 'Language', home: 'Open Data Status, home', nav: 'Main navigation'},
 };
 const DOCS = {de: 'https://opendatadocs.meteoswiss.ch/de', fr: 'https://opendatadocs.meteoswiss.ch/fr', it: 'https://opendatadocs.meteoswiss.ch/it', en: 'https://opendatadocs.meteoswiss.ch'};
 
