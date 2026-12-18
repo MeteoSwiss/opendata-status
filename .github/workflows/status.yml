@@ -29,6 +29,7 @@ on:
 
 permissions:
   contents: write
+  issues: write
   pages: write
   id-token: write
 
@@ -120,6 +121,19 @@ jobs:
           if [ -n "$REARCHIVE" ]; then msg="Archive $REARCHIVE again"; else msg="Archive ${month:-(README)}"; fi
           git commit -q -m "$msg"
           git push -q "$REPO_URL" monitor-archive
+
+      # Outages: STAC API longer than 15 minutes, real-time datasets longer than 45 minutes: open an
+      # issue per outage and close it when the outage is over (scripts/outage_issue.py).
+      # Never blocks the build of the page.
+      - name: Issues for outages
+        if: ${{ !cancelled() && github.event_name != 'workflow_dispatch' }}
+        continue-on-error: true
+        timeout-minutes: 2
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          CHECK_OUTCOME: ${{ steps.check.outcome }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: python3 scripts/outage_issue.py --data data --config config.json
 
       - uses: actions/setup-node@v7
         with:
