@@ -357,3 +357,11 @@
 .apiResolved { border-left-color: var(--m-green); background: #edf7f2; }
 .apiTitle { font-weight: 650; }
 .apiAuto { font-size: 13px; color: var(--m-muted); }
+/* parts of the STAC API measured by the browser: search, catalog, downloads */
+.apiParts { margin: 6px 0 0 !important; padding-left: 0; list-style: none; }
+.apiParts li { position: relative; padding-left: 18px; margin: 2px 0; }
+.apiParts li::before { content: ""; position: absolute; left: 2px; top: 0.5em; width: 9px; height: 9px; border-radius: 50%; }
+.part_ok::before { background: var(--m-green); }
+.part_slow::before { background: var(--m-amber); }
+.part_failed::before { background: var(--m-red); }
+.apiParts code { font-size: 13px; }

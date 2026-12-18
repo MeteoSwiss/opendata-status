@@ -31,19 +31,31 @@ export function liveFailShare(live, now, maxMs) {
   return failed.length / recent.length;
 }
 
+// State of one part of the probe: 'ok', 'slow' or 'failed' (null without a measurement)
+export function partState(part) {
+  if (!part) return null;
+  if (!part.ok) return 'failed';
+  return part.ms > SLOW_MS ? 'slow' : 'ok';
+}
+
 export function apiState({probe, live, incidents, now, liveMaxMs}) {
   const list = incidents || [];
   const catalog = list.find((x) => x.layer === 'catalog' && x.ongoing);
   const probeOk = probe && now - probe.at <= PROBE_MAX_MS ? probe : null;
   const share = liveFailShare(live, now, liveMaxMs);
   const since = (detected) => (catalog ? new Date(catalog.start) : detected || null);
+  // what the banner names per part (search, catalog, download), with the time of the measurement
+  const parts = probeOk && probeOk.parts ? {parts: probeOk.parts, measuredAt: probeOk.at} : {};
+  const searchOrFiles = probeOk && probeOk.parts
+    && ['search', 'download'].some((k) => partState(probeOk.parts[k]) && partState(probeOk.parts[k]) !== 'ok');
 
-  if (probeOk && !probeOk.ok) return {level: 'down', since: since(probeOk.firstFailedAt), incident: catalog || null};
+  if (probeOk && !probeOk.ok) return {level: 'down', since: since(probeOk.firstFailedAt), incident: catalog || null, ...parts};
   // no current probe (yet): nearly all live queries failing is enough
   if (!probeOk && share !== null && share >= DOWN_SHARE) return {level: 'down', since: since(null), incident: catalog || null};
-  // reachable, but slow, many queries failing, or the scheduled check still sees an incident
-  if ((probeOk && probeOk.ms > SLOW_MS) || (share !== null && share >= LIMITED_SHARE) || catalog) {
-    return {level: 'limited', since: since(null), incident: catalog || null};
+  // reachable, but slow, search or download failing or slow, many queries failing, or the scheduled
+  // check still sees an incident
+  if ((probeOk && probeOk.ms > SLOW_MS) || searchOrFiles || (share !== null && share >= LIMITED_SHARE) || catalog) {
+    return {level: 'limited', since: since(null), incident: catalog || null, ...parts};
   }
   // recently ended incident of the STAC API: say that it is over
   const ended = list

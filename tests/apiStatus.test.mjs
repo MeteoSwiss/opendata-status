@@ -2,7 +2,7 @@
 // Run: node --test tests/apiStatus.test.mjs
 import assert from 'node:assert/strict';
 import {afterEach, test} from 'node:test';
-import {apiState, liveFailShare, SLOW_MS} from '../src/apiStatus.mjs';
+import {apiState, liveFailShare, partState, SLOW_MS} from '../src/apiStatus.mjs';
 import {probeApi} from '../src/stac.mjs';
 
 const now = new Date('2026-12-17T12:00:00Z');
@@ -68,18 +68,67 @@ test('ended STAC API incident: resolved for an hour', () => {
 const realFetch = globalThis.fetch;
 afterEach(() => { globalThis.fetch = realFetch; });
 
-test('probe: one retry; a single lost request does not count', async () => {
+// fetch that answers per URL: catalog = landing page, search = POST /search, download = the file
+const routes = (catalog, search, download) => (url, opts = {}) => {
+  const f = String(url).endsWith('/search') ? search : String(url).includes('/api/') ? catalog : download;
+  return f(url, opts);
+};
+const answer = () => Promise.resolve({ok: true, status: 200, json: () => Promise.resolve({}), arrayBuffer: () => Promise.resolve(new ArrayBuffer(8))});
+const status = (code) => () => Promise.resolve({ok: false, status: code});
+const API = 'https://example.org/api/stac/v1';
+
+test('probe: one retry when the catalog does not answer; a single lost request does not count', async () => {
   let n = 0;
-  globalThis.fetch = () => (++n === 1 ? Promise.reject(new Error('lost'))
-    : Promise.resolve({ok: true, json: () => Promise.resolve({})}));
-  const r = await probeApi('https://example.org', {retryMs: 0});
+  globalThis.fetch = routes(() => (++n === 1 ? Promise.reject(new Error('lost')) : answer()), answer, answer);
+  const r = await probeApi(API, {retryMs: 0});
   assert.equal(r.ok, true);
   assert.equal(n, 2);
+  assert.equal(r.parts.search.ok, true);
 });
 
-test('probe: HTTP errors twice: not ok, never rejects', async () => {
-  globalThis.fetch = () => Promise.resolve({ok: false, status: 503});
-  const r = await probeApi('https://example.org', {retryMs: 0});
+test('probe: catalog HTTP errors twice: not ok, never rejects', async () => {
+  globalThis.fetch = routes(status(503), answer, answer);
+  const r = await probeApi(API, {retryMs: 0});
   assert.equal(r.ok, false);
   assert.match(r.error, /503/);
+  assert.equal(r.parts.catalog.status, 503);
+});
+
+test('probe: search fails with 503, downloads work (17 Dec 2026): parts named, no retry', async () => {
+  let catalogCalls = 0;
+  globalThis.fetch = routes(() => { catalogCalls += 1; return answer(); }, status(503), answer);
+  const r = await probeApi(API, {retryMs: 0});
+  assert.equal(r.ok, true);
+  assert.equal(catalogCalls, 1);
+  assert.deepEqual([r.parts.search.ok, r.parts.search.status, r.parts.download.ok], [false, 503, true]);
+});
+
+test('probe: a part without an answer counts as timeout', async () => {
+  globalThis.fetch = routes(answer, (url, {signal}) => new Promise((_, reject) => {
+    signal.addEventListener('abort', () => reject(new Error('aborted')));
+  }), answer);
+  const r = await probeApi(API, {retryMs: 0, partTimeoutMs: 50});
+  assert.equal(r.parts.search.timeout, true);
+  assert.equal(r.parts.search.status, null);
+});
+
+test('part states: ok, slow, failed', () => {
+  assert.equal(partState({ok: true, ms: 300}), 'ok');
+  assert.equal(partState({ok: true, ms: SLOW_MS + 1}), 'slow');
+  assert.equal(partState({ok: false, ms: 30e3, status: 503}), 'failed');
+  assert.equal(partState(undefined), null);
+});
+
+test('catalog fast, search failing: limited, with the measured parts', () => {
+  const parts = {catalog: {ok: true, ms: 300}, search: {ok: false, ms: 30e3, status: 503}, download: {ok: true, ms: 200}};
+  const s = state({probe: {ok: true, ms: 300, at: ago(1), parts}});
+  assert.equal(s.level, 'limited');
+  assert.equal(s.parts, parts);
+  assert.deepEqual(s.measuredAt, ago(1));
+});
+
+test('slow downloads alone: limited; all parts fast: no banner', () => {
+  const fast = {ok: true, ms: 300};
+  assert.equal(state({probe: {ok: true, ms: 300, at: ago(1), parts: {catalog: fast, search: fast, download: {ok: true, ms: SLOW_MS + 1}}}}).level, 'limited');
+  assert.equal(state({probe: {ok: true, ms: 300, at: ago(1), parts: {catalog: fast, search: fast, download: fast}}}).level, null);
 });
