@@ -35,6 +35,7 @@ const STRINGS = {
     incidentsSub: 'Disruptions, compiled automatically from the checks every 15 minutes; start and end are accurate to about ±15 minutes. What is likely affected is derived from what failed; it is not a confirmed cause.',
     noIncidents: 'No incidents.',
     ongoing: 'ongoing',
+    recovered: (when) => `until ${when}`,
     showAll: (n) => `Show all ${n}`,
     toIncident: 'Click for the incident',
     bf: {
@@ -144,6 +145,7 @@ const STRINGS = {
     incidentsSub: 'Störungen, automatisch aus den Prüfungen alle 15 Minuten gebildet; Beginn und Ende sind auf etwa ±15 Minuten genau. Was vermutlich betroffen ist, leitet sich aus dem ab, was versagt hat, und ist keine bestätigte Ursache.',
     noIncidents: 'Keine Vorfälle.',
     ongoing: 'andauernd',
+    recovered: (when) => `bis ${when}`,
     showAll: (n) => `Alle ${n} anzeigen`,
     toIncident: 'Klicken für den Vorfall',
     bf: {
@@ -253,6 +255,7 @@ const STRINGS = {
     incidentsSub: 'Perturbations établies automatiquement à partir des vérifications toutes les 15 minutes ; début et fin à environ ±15 minutes près. Ce qui est probablement touché est déduit de ce qui a échoué ; ce n’est pas une cause confirmée.',
     noIncidents: 'Aucun incident.',
     ongoing: 'en cours',
+    recovered: (when) => `jusqu’à ${when}`,
     showAll: (n) => `Afficher les ${n}`,
     toIncident: 'Cliquer pour l’incident',
     bf: {
@@ -362,6 +365,7 @@ const STRINGS = {
     incidentsSub: 'Disturbi ricavati automaticamente dai controlli ogni 15 minuti; inizio e fine con una precisione di circa ±15 minuti. Ciò che è probabilmente interessato deriva da ciò che è fallito e non è una causa confermata.',
     noIncidents: 'Nessun incidente.',
     ongoing: 'in corso',
+    recovered: (when) => `fino alle ${when}`,
     showAll: (n) => `Mostra tutti i ${n}`,
     toIncident: 'Clicca per l’incidente',
     bf: {

@@ -1,5 +1,5 @@
 import React, {useEffect, useState} from 'react';
-import {fmtAge, fmtClock, fmtRange, segments} from './format';
+import {fmtAge, fmtClock, fmtRange, fmtTime, segments} from './format';
 import styles from './styles.module.css';
 
 // Consecutive reference times (ISO strings) as ranges «06:00–09:00», at most three, in local time
@@ -27,6 +27,22 @@ function describeBackfill(b, t) {
   if (!parts.length) parts.push(t.bf.allOnTime(b.unit));
   const text = parts.join(', ');
   return text.charAt(0).toUpperCase() + text.slice(1) + '.';
+}
+
+// Affected datasets of an incident. If they did not all end at the same time, each one says until
+// when it failed or that it is still failing, the ongoing ones first: otherwise an incident kept open
+// by one dataset reads as if all were still affected (17 Dec 2026: ICON-CH1-EPS, recovered after 3 h,
+// listed under an incident kept open by the satellite-based climate analyses).
+function affected(x, byKey, name, t) {
+  const label = (d) => (byKey[d.key] ? name(byKey[d.key].c) : d.key);
+  const ends = new Set(x.datasets.map((d) => d.end));
+  if (x.datasets.length < 2 || ends.size < 2) return x.datasets.map(label).join(', ');
+  const day = (v) => new Date(v).toLocaleDateString(t.intl, {timeZone: 'Europe/Zurich'});
+  const until = (v) => (day(v) === day(x.start) ? fmtClock(v, t) + t.bf.clock : fmtTime(v, t));
+  return [...x.datasets]
+    .sort((a, b) => (b.end === null) - (a.end === null))
+    .map((d) => `${label(d)} (${d.end === null ? t.ongoing : t.recovered(until(d.end))})`)
+    .join(', ');
 }
 
 // Incidents of the last 30 days, built by the scheduled check from the history (incidents.json)
@@ -70,7 +86,7 @@ export default function Incidents({incidents, byKey, name, t}) {
                 <span className={`${styles.status} ${styles[x.severity]}`}>{t.status[x.severity]}</span>
               </div>
               <p className={styles.incWhat}>
-                {x.datasets.map((d) => (byKey[d.key] ? name(byKey[d.key].c) : d.key)).join(', ')}
+                {affected(x, byKey, name, t)}
               </p>
               <p className={styles.statLine}>{segments([
                 `${t.duration} ${fmtAge(x.duration_min, t)}${x.ongoing ? ` (${t.ongoing})` : ''}`,
