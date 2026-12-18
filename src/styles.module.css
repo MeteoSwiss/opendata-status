@@ -365,3 +365,6 @@
 .part_slow::before { background: var(--m-amber); }
 .part_failed::before { background: var(--m-red); }
 .apiParts code { font-size: 13px; }
+
+/* link to an operator's status page while its service is down */
+.statusPageAlert { font-weight: 600; }

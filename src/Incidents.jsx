@@ -1,6 +1,8 @@
 import React, {useEffect, useState} from 'react';
 import {fmtAge, fmtClock, fmtRange, fmtTime, segments} from './format';
 import styles from './styles.module.css';
+import config from '../config.json';
+import {providerName, servicesForIncident} from './statusPages.mjs';
 
 // Consecutive reference times (ISO strings) as ranges «06:00–09:00», at most three, in local time
 function ranges(list, intervalMin, t) {
@@ -102,7 +104,11 @@ export default function Incidents({incidents, byKey, name, t, locale}) {
                 reasons.length ? reasons.map((r) => t.reasons[r] || r).join(', ')
                   : x.datasets.some((d) => d.backfill) ? null : t.reasons.unknown,
                 ...details.slice(0, 2),
-              ].filter(Boolean).join(' · '))}</p>
+              ].filter(Boolean).join(' · '))}
+                {/* catalogue or storage failed: to the operator's status page (also for past incidents) */}
+                {servicesForIncident(config.services, x).map((sv) => (
+                  <React.Fragment key={sv.key}> <span className={styles.seg}>· <a href={sv.status_page}>{t.statusPage(providerName(sv, locale))}</a></span></React.Fragment>
+                ))}</p>
               {x.datasets.some((d) => d.backfill || d.note) && (
                 <ul className={styles.backfill}>
                   {x.datasets.filter((d) => d.backfill || d.note).map((d) => (

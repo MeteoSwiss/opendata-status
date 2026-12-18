@@ -116,3 +116,27 @@ class Text(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class StatusPages(unittest.TestCase):
+    SERVICES = [{"key": "svc-catalog", "kind": "catalog", "hosts": ["data.geo.admin.ch"], "provider": {"en": "FSDI"},
+                 "status_page": "https://docs.geo.admin.ch/page/status-page.html"},
+                {"key": "svc-cscs-s3", "kind": "s3", "hosts": ["rgw.cscs.ch"], "provider": {"en": "CSCS"},
+                 "status_page": "https://status.cscs.ch/"}]
+
+    def test_storage_at_cscs_links_cscs(self):
+        o = {"kind": "realtime", "incident": {"layer": "storage", "hosts": ["rgw.cscs.ch"]}, "datasets": []}
+        self.assertEqual(oi.status_pages(o, self.SERVICES), [("CSCS", "https://status.cscs.ch/")])
+
+    def test_catalog_and_total_link_fsdi(self):
+        for o in ({"kind": "total", "incident": None}, {"kind": "catalog", "incident": {"layer": "catalog"}}):
+            self.assertEqual(oi.status_pages(o, self.SERVICES)[0][0], "FSDI")
+
+    def test_download_failure_of_a_dataset_links_its_host(self):
+        o = {"kind": "realtime", "incident": {"layer": "dataset"},
+             "datasets": [{"details": ["HTTP 503, rgw.cscs.ch"]}]}
+        self.assertEqual(oi.status_pages(o, self.SERVICES), [("CSCS", "https://status.cscs.ch/")])
+
+    def test_fallback_without_config(self):
+        self.assertEqual(oi.status_pages({"kind": "realtime", "incident": {"layer": "delivery"}}, None),
+                         [("FSDI", oi.FSDI_STATUS)])

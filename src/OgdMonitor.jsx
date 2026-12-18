@@ -5,6 +5,7 @@ import styles from './styles.module.css';
 import {currentStatus} from './rules.mjs';
 import {fetchJson, measureWithDeadline, probeApi} from './stac.mjs';
 import {apiState} from './apiStatus.mjs';
+import {providerName, serviceForHost} from './statusPages.mjs';
 import ApiBanner from './ApiBanner';
 import {fmtAge, fmtClock, fmtTime, segments} from './format';
 import Strip from './Strip';
@@ -81,18 +82,12 @@ function Availability({rows, name, locale, now, t}) {
   // title: earliest start of the measured period over all rows
   const starts = rows.map((r) => availSince(r.avail, now)).filter(Boolean);
   const since = starts.length ? new Date(Math.min(...starts)) : null;
-  // calendar year so far (availability_year); start named while it is later than 2 January
-  const years = rows.filter((r) => r.availYear);
-  const year = years.length ? years[0].availYear.year : null;
-  const yStarts = years.map((r) => r.availYear.since).filter(Boolean).map((d) => new Date(d));
-  const ySince = yStarts.length ? new Date(Math.min(...yStarts)) : null;
-  const yearCol = year && t.availYearCol(year, ySince && ySince - Date.UTC(year, 0, 2) > 0 ? fmtSince(ySince, t, true) : null);
-  const hours = (h) => fmtAge(h * 60, t);
   // targets follow in Q1 2027 (config availability_target_pct); until then no column and no colours
   const withTarget = rows.some((r) => r.avail.target_pct !== undefined);
   const cls = (a) => (a.target_pct === undefined ? '' : a.meets_target ? styles.vOk : a.available_pct >= a.target_pct - 2 ? styles.vWarn : styles.vBad);
   const base = withTarget ? t.availCols : t.availCols.slice(0, -1);
-  const cols = yearCol ? [...base.slice(0, 6), yearCol, ...base.slice(6)] : base;
+  // the calendar year (availability_year) is in status.json and the API, not shown as a column
+  const cols = base;
   const pct = (v) => fmtPct2(v, t);
   return (
     <div className={styles.section} id="availability">
@@ -105,7 +100,7 @@ function Availability({rows, name, locale, now, t}) {
             <tr>{cols.map((h, i) => <th key={i} className={[i && styles.num, (i === 2 || i === 4) && styles.optional].filter(Boolean).join(' ') || undefined}>{h}</th>)}</tr>
           </thead>
           <tbody>
-            {rows.map(({c, avail: a, availYear: y}) => (
+            {rows.map(({c, avail: a}) => (
               <tr key={c.key}>
                 <td className={c.sub ? styles.availSub : undefined}>{c.doc ? <a href={docUrl(c.doc, locale)}>{name(c)}</a> : name(c)}</td>
                 <td className={`${styles.num} ${cls(a)}`}>{pct(a.available_pct)}</td>
@@ -113,10 +108,54 @@ function Availability({rows, name, locale, now, t}) {
                 <td className={styles.num}>{fmtAge(a.downtime_min, t)}</td>
                 <td className={`${styles.num} ${styles.optional}`}>{fmtAge(a.delayed_min, t)}</td>
                 <td className={styles.num}>{a.incidents}</td>
-                {yearCol && <td className={`${styles.num} ${y ? cls(y) : ''}`} title={y ? t.availYearTip(hours(y.observed_h), hours(y.unknown_h)) : undefined}>{y ? pct(y.available_pct) : '–'}</td>}
                 {withTarget && <td className={styles.num}>{a.target_pct === undefined ? '–' : pct(a.target_pct)}</td>}
               </tr>
             ))}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  );
+}
+
+// Availability of the services themselves (catalogue, S3 at CSCS), separate from the data availability:
+// are the access paths operational? Computed in scripts/ogd_monitor.py (check_services)
+function ServiceAvailability({services, now, t, locale}) {
+  // status page and provider from the current config (services.json may come from an older check)
+  const cfg = Object.fromEntries((config.services || []).map((c) => [c.key, c]));
+  const list = (services || []).filter((s) => s.availability || s.status)
+    .map((s) => ({...s, status_page: (cfg[s.key] || {}).status_page, provider: (cfg[s.key] || {}).provider}));
+  if (!list.length) return null;
+  const starts = list.map((s) => availSince(s.availability, now)).filter(Boolean);
+  const since = starts.length ? new Date(Math.min(...starts)) : null;
+  const cols = t.svcCols;
+  const svcName = (s) => (s.name && (s.name[locale] || s.name.en)) || s.key;
+  return (
+    <div className={styles.section} id="service-availability">
+      <p className={styles.h2}>{t.svcTitle(since && fmtSince(since, t))}</p>
+      <p className={`${styles.small} ${styles.sub2}`}>{t.svcSub}</p>
+      <div className={styles.tableWrap}>
+        <table className={styles.availTable}>
+          <thead>
+            <tr>{cols.map((h, i) => <th key={i} className={i > 1 ? styles.num : undefined}>{h}</th>)}</tr>
+          </thead>
+          <tbody>
+            {list.map((s) => {
+              const a = s.availability;
+              return (
+                <tr key={s.key} title={s.detail || s.downloads || undefined}>
+                  <td>{svcName(s)}</td>
+                  <td>
+                    <span className={`${styles.status} ${styles[s.status] || ''}`}>{t.svcNow(t.svcStatus[s.status] || s.status, s.status === 'ok' ? s.response_ms : null)}</span>
+                    {/* the operator's own status page; stressed while the service is down */}
+                    {s.status_page && <> · <a href={s.status_page} className={s.status === 'bad' ? styles.statusPageAlert : undefined}>{t.statusPage(providerName(s, locale))}</a></>}
+                  </td>
+                  <td className={styles.num}>{a ? fmtPct2(a.available_pct, t) : '–'}</td>
+                  <td className={styles.num}>{a ? fmtAge(a.downtime_min, t) : '–'}</td>
+                  <td className={styles.num}>{a ? a.incidents : '–'}</td>
+                </tr>
+              );
+            })}
           </tbody>
         </table>
       </div>
@@ -198,14 +237,17 @@ export default function OgdMonitor({locale = 'en', dataUrl = DEFAULT_DATA_URL, r
     if (historyRunning.current) return;
     historyRunning.current = true;
     try {
-      const [summary, items, latest, incidentsDoc] = await Promise.all([
+      const [summary, items, latest, incidentsDoc, servicesDoc] = await Promise.all([
         fetchJson(`${dataUrl}/history.json`),
         fetchJson(`${dataUrl}/history_items.json`),
         // latest scheduled check: download test, and fallback when the live query fails
         fetchJson(`${dataUrl}/status.json`).catch(() => []),
         fetchJson(`${dataUrl}/incidents.json`).catch(() => null),
+        // service availability (catalogue, S3 at CSCS); missing before the first service check
+        fetchJson(`${dataUrl}/services.json`).catch(() => null),
       ]);
-      setHistory({summary, items, latest, incidents: incidentsDoc ? incidentsDoc.incidents : null, loadedAt: new Date()});
+      setHistory({summary, items, latest, incidents: incidentsDoc ? incidentsDoc.incidents : null,
+        services: servicesDoc ? servicesDoc.services : null, loadedAt: new Date()});
     } catch {
       // keep what was loaded before; its age shows in the notice about the scheduled check
       setHistory((prev) => (prev ? {...prev, error: true} : {error: true, summary: [], items: [], latest: []}));
@@ -246,8 +288,7 @@ export default function OgdMonitor({locale = 'en', dataUrl = DEFAULT_DATA_URL, r
       if (runGaps && cls === 'ok') cls = 'warn';
       // availability over 30 days (or since the history starts), computed by the scheduled check
       const avail = latest && latest.availability;
-      const availYear = latest && latest.availability_year;
-      return {c, m: res.m, value: res.value, stalled: res.stalled, cls, noAccess, runGaps, source: res.source, at: res.at, avail, availYear};
+      return {c, m: res.m, value: res.value, stalled: res.stalled, cls, noAccess, runGaps, source: res.source, at: res.at, avail};
     });
   }, [now, live, history, liveMaxMs]);
 
@@ -328,9 +369,10 @@ export default function OgdMonitor({locale = 'en', dataUrl = DEFAULT_DATA_URL, r
   const itemChecks = (r) => {
     const pts = hist.items.filter((p) => p.key === r.c.key).map((p) => {
       const cls = p.status;
-      const v = r.c.metric === 'latency' ? t.latShort(fmtAge(p.value_min, t)) : t.newest(fmtAge(p.value_min, t));
+      // unknown: the monitor itself failed, there is no measured value
+      const v = cls === 'unknown' ? '' : ` · ${r.c.metric === 'latency' ? t.latShort(fmtAge(p.value_min, t)) : t.newest(fmtAge(p.value_min, t))}`;
       const why = p.reason ? ` · ${t.reasons[p.reason] || p.reason}${p.detail ? ` (${p.detail})` : ''}` : '';
-      return {t: new Date(p.checked), cls, text: `${t.status[cls] || cls} · ${v}${why}`};
+      return {t: new Date(p.checked), cls, text: `${t.status[cls] || cls}${v}${why}`};
     });
     // the live query as the newest point (results of the scheduled check are in the history already)
     if (r.source === 'live') pts.push({t: r.at, cls: r.cls, text: `${t.status[r.cls]} · ${describe(r)} (${t.live} ${fmtClock(r.at, t)})`});
@@ -377,7 +419,12 @@ export default function OgdMonitor({locale = 'en', dataUrl = DEFAULT_DATA_URL, r
           + (r.c.season ? ` · ${t.pauseInfo(fmtMonths(r.c.season.pause_months, t))}` : '')
           // the source per dataset only where it differs from the headline (some live, this one not)
           + (r.source === 'check' && liveAt ? ` · ${t.fromCheck(fmtClock(r.at, t))}` : '')
-          + (r.cls === 'stale' && r.at ? ` · ${t.lastStatus(fmtTime(r.at, t))}` : ''))}</p>
+          + (r.cls === 'stale' && r.at ? ` · ${t.lastStatus(fmtTime(r.at, t))}` : ''))}
+          {/* not downloadable: link to the status page of the service behind the host */}
+          {r.noAccess && serviceForHost(config.services, r.noAccess.host) && (() => {
+            const sv = serviceForHost(config.services, r.noAccess.host);
+            return <> <span className={styles.seg}>· <a href={sv.status_page}>{t.statusPage(providerName(sv, locale))}</a></span></>;
+          })()}</p>
       </div>
   );
 
@@ -386,7 +433,7 @@ export default function OgdMonitor({locale = 'en', dataUrl = DEFAULT_DATA_URL, r
     const byKey = new Map(list.map((r) => [r.c.key, r]));
     const byTime = new Map();
     for (const p of hist.items) {
-      if (!byKey.has(p.key) || p.status === 'pause') continue;
+      if (!byKey.has(p.key) || p.status === 'pause' || p.status === 'unknown') continue;
       if (!byTime.has(p.checked)) byTime.set(p.checked, []);
       byTime.get(p.checked).push(p);
     }
@@ -492,6 +539,8 @@ export default function OgdMonitor({locale = 'en', dataUrl = DEFAULT_DATA_URL, r
       <Incidents incidents={history && history.incidents} byKey={byKey} name={name} t={t} locale={locale} />
 
       <Availability rows={rows.filter((r) => r.avail && r.c.show_availability)} name={name} locale={locale} now={now} t={t} />
+
+      <ServiceAvailability services={history && history.services} now={now} t={t} locale={locale} />
 
       <details className={styles.details}>
         <summary>{t.staticTitle}</summary>

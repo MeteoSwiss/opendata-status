@@ -19,7 +19,8 @@ Reads the existing history files from <data-dir> (if present) and writes:
     api-status.json     public JSON endpoint (published as api/v1/status.json), see README
     incidents.json      incidents of the last 30 days (published as api/v1/incidents.json)
     history.json        one row per check: how many real-time / monitored items were up to date
-    history_items.json  one row per check and monitored item: status and measured minutes
+    history_items.json  one row per check and monitored item (datasets and services svc-*): status and measured minutes
+    services.json       service availability: latest check of the catalog and the S3 at CSCS, availability
 History is kept for RETENTION_DAYS (more than a month, so that a whole calendar month can be archived).
 
 With --archive <dir>, the first check of a month archives the previous calendar month there:
@@ -31,6 +32,7 @@ import argparse
 import datetime as dt
 import email.utils
 import gzip
+import http.client
 import json
 import math
 import os
@@ -270,6 +272,104 @@ def check_access(url, tries=2):
         if attempt + 1 < tries:
             time.sleep(5)
     return result
+
+
+# Errors of a service (STAC API, file host): the server did not answer, answered with an HTTP error or with
+# something that is not JSON. Everything else (KeyError, TypeError, ...) is an error of the monitor itself.
+SERVICE_ERRORS = (OSError, http.client.HTTPException, json.JSONDecodeError)
+
+
+def error_origin(e):
+    """'service' if the exception comes from a service users also depend on, else 'monitor'."""
+    return "service" if isinstance(e, SERVICE_ERRORS) else "monitor"
+
+
+def probe(url, method="GET", json_body=None, accept=lambda status, body: status == 200, tries=2):
+    """Small request to a service endpoint. Returns {"ok", "http_status", "response_ms"} (plus "error").
+    `accept(status, first bytes)` decides whether an answer counts as operational; HTTP errors are
+    passed to it too (e.g. 403 of an S3 gateway without credentials)."""
+    data = json.dumps(json_body).encode() if json_body is not None else None
+    headers = {**UA, **({"Content-Type": "application/json"} if data else {})}
+    result = {}
+    for attempt in range(tries):
+        t0 = time.monotonic()
+        try:
+            req = urllib.request.Request(url, data=data, headers=headers, method=method)
+            with urllib.request.urlopen(req, timeout=TIMEOUT_S) as r:
+                status, body = r.status, r.read(4096)
+        except urllib.error.HTTPError as e:
+            status, body = e.code, b""
+        except Exception as e:  # timeout, DNS, TLS, connection refused
+            result = {"ok": False, "http_status": None, "error": type(e).__name__}
+            status = None
+        ms = round((time.monotonic() - t0) * 1000)
+        if status is not None:
+            ok = bool(accept(status, body))
+            result = {"ok": ok, "http_status": status, "response_ms": ms, **({} if ok else {"error": f"HTTP {status}"})}
+        if result.get("ok"):
+            return result
+        if attempt + 1 < tries:
+            time.sleep(5)
+    return result
+
+
+def server_side(access):
+    """A failed download that points at the storage service (timeout, connection, HTTP 5xx), not at a
+    single missing file (404)."""
+    return not access["ok"] and (access.get("http_status") is None or access["http_status"] >= 500)
+
+
+def downloads_verdict(rows, hosts):
+    """Download tests of this check on the given hosts: (False, detail) if none succeeded and at least one
+    failed on the server side, else (True, detail or None). No test on these hosts: (True, None)."""
+    tests = [r["access"] for r in rows if r.get("access") and r["access"].get("host") in hosts]
+    if not tests or any(a["ok"] for a in tests):
+        return True, (f"{sum(a['ok'] for a in tests)}/{len(tests)} downloads ok" if tests else None)
+    bad = [a for a in tests if server_side(a)]
+    if not bad:
+        return True, f"0/{len(tests)} downloads ok (file errors only)"
+    a = bad[0]
+    return False, f"{len(bad)}/{len(tests)} downloads failed ({a.get('error') or 'HTTP ' + str(a.get('http_status'))}, {a['host']})"
+
+
+def check_services(cfg, api, rows, probes=None):
+    """Service availability: are the access paths themselves operational, independent of how current
+    the data are? One row per service in cfg["services"]:
+      kind "catalog": STAC API (collections and item search) and its file host (downloads of this check)
+      kind "s3":      S3 gateway answers (any status below 500) and serves files (downloads of this check)
+    A service is "bad" if a probe fails or all downloads on its hosts fail on the server side. If a
+    service is bad and the reference URL (cfg["reference_url"], outside MeteoSwiss and FSDI) cannot be
+    reached either, the monitor itself is offline: all services are "unknown"."""
+    probes = probes or {}
+    do = lambda name, *a, **kw: probes[name] if name in probes else probe(*a, **kw)
+    out = []
+    for s in cfg.get("services", []):
+        checks, problems = {}, []
+        if s["kind"] == "catalog":
+            base = api.rstrip("/")
+            checks["collections"] = do("collections", base + "/collections?limit=1",
+                                       accept=lambda st, b: st == 200 and b"collections" in b)
+            checks["search"] = do("search", base + "/search", method="POST", json_body={"limit": 1},
+                                  accept=lambda st, b: st == 200 and b"features" in b)
+        elif s["kind"] == "s3":
+            checks["endpoint"] = do("endpoint:" + s["key"], s["url"], accept=lambda st, b: st < 500)
+        for name, c in checks.items():
+            if not c["ok"]:
+                problems.append(f"{name}: {c.get('error')}")
+        dl_ok, dl_detail = downloads_verdict(rows, set(s.get("hosts", [])))
+        if not dl_ok:
+            problems.append(dl_detail)
+        times = [c["response_ms"] for c in checks.values() if c.get("response_ms") is not None]
+        out.append({"key": s["key"], "status": "bad" if problems else "ok",
+                    "response_ms": max(times) if times else None,
+                    **({"downloads": dl_detail} if dl_detail else {}),
+                    **({"detail": "; ".join(problems)} if problems else {})})
+    if any(r["status"] == "bad" for r in out) and cfg.get("reference_url"):
+        ref = do("reference", cfg["reference_url"], accept=lambda st, b: st < 500)
+        if not ref["ok"]:
+            for r in out:
+                r["status"], r["detail"] = "unknown", f"monitor offline (reference: {ref.get('error')})"
+    return out
 
 
 def failure_reason(c, now, status, updated, ref, run, access, error):
@@ -661,27 +761,48 @@ DOCS = "https://opendatadocs.meteoswiss.ch"
 API_VERSION = 1
 
 
-def availability(cfg, history_items, incidents, now, days=30, cap_min=60, start=None):
+def rated(entries):
+    """Entries with an availability: rated datasets (thresholds set) and services."""
+    return [c for c in entries if c.get("ok_max_min") is not None or c.get("kind")]
+
+
+def outage_count(checks, start, now):
+    """Number of outages of a service: runs of consecutive bad checks starting in [start, now)."""
+    n, prev = 0, None
+    for ts, status in checks:
+        if status == "bad" and prev != "bad" and start <= ts < now:
+            n += 1
+        if status != "unknown":
+            prev = status
+    return n
+
+
+def availability(cfg, history_items, incidents, now, days=30, cap_min=60, start=None, entries=None):
     """Time-based availability per rated dataset over the last `days` days (or from `start` to `now`).
 
     Each check stands for the time until the next check, at most `cap_min` minutes; longer gaps
     (the scheduled check did not run) count as unknown, not as available. Paused periods are
     left out. available = time up to date / observed time; incl. delayed also counts
     delayed time. Targets are not set yet (planned for Q1 2027 from the measured values); an item
-    with `availability_target_pct` gets target_pct and meets_target."""
+    with `availability_target_pct` gets target_pct and meets_target.
+
+    Checks with status unknown (error of the monitor, or excluded by a correction) count as unknown
+    for their time. `entries`: cfg["items"] by default; cfg["services"] for the service availability,
+    whose «incidents» are its outages (runs of down checks)."""
+    entries = cfg["items"] if entries is None else entries
     if start is None:
         start = now - dt.timedelta(days=days)
     else:
         days = round((now - start).total_seconds() / 86400)
     by_key = {}
     for r in history_items:
-        if r["status"] in ("ok", "warn", "bad", "pause"):
+        if r["status"] in ("ok", "warn", "bad", "pause", "unknown"):
             ts = parse_iso(r["checked"])
             if start <= ts < now:
                 by_key.setdefault(r["key"], []).append((ts, r["status"]))
     out = {}
-    for c in cfg["items"]:
-        if c.get("ok_max_min") is None or c["key"] not in by_key:
+    for c in rated(entries):
+        if c["key"] not in by_key:
             continue
         checks = sorted(by_key[c["key"]])
         mins = {"ok": 0.0, "warn": 0.0, "bad": 0.0, "pause": 0.0, "unknown": 0.0}
@@ -698,7 +819,8 @@ def availability(cfg, history_items, incidents, now, days=30, cap_min=60, start=
         pct = floor2(100 * mins["ok"] / observed)
         out[c["key"]] = {
             "days": days,
-            "since": iso(checks[0][0]),
+            # first check that says something; unknown checks at the start only add unknown time
+            "since": iso(next((ts for ts, st in checks if st != "unknown"), checks[0][0])),
             "observed_h": round(observed / 60, 1),
             "available_pct": pct,
             "available_incl_delayed_pct": floor2(100 * (mins["ok"] + mins["warn"]) / observed),
@@ -707,7 +829,8 @@ def availability(cfg, history_items, incidents, now, days=30, cap_min=60, start=
             "unknown_h": round(mins["unknown"] / 60, 1),
             # exact minutes, so that months can be added up to a year (availability_year)
             "minutes": {k: round(mins[k], 2) for k in ("ok", "warn", "bad", "pause", "unknown")},
-            "incidents": sum(1 for x in incidents
+            "incidents": outage_count(checks, start, now) if c.get("kind") else
+                         sum(1 for x in incidents
                              if start <= parse_iso(x["start"]) < now and any(d["key"] == c["key"] for d in x["datasets"])),
             **({"target_pct": target, "meets_target": pct >= target} if target is not None else {}),
         }
@@ -728,7 +851,8 @@ def month_minutes(a):
     return {"ok": max(0.0, a["observed_h"] * 60 - bad - warn), "warn": warn, "bad": bad}, True
 
 
-def availability_year(cfg, history_items, incidents, now, archive_dir=None, cap_min=60):
+def availability_year(cfg, history_items, incidents, now, archive_dir=None, cap_min=60, entries=None,
+                      section="datasets"):
     """Availability per rated dataset from 1 January of the current year (UTC) until now.
 
     Months that are over come from the monthly archive (availability/YYYY-MM.json, so corrections
@@ -736,7 +860,9 @@ def availability_year(cfg, history_items, incidents, now, archive_dir=None, cap_
     it still holds it; the current month always comes from the history. Months for which neither is
     available are listed in months_missing. All time since the dataset's first check that is
     neither observed nor paused counts as unknown (unknown_h), including such missing months and
-    periods before the history starts within a month."""
+    periods before the history starts within a month. `entries` and `section` (key in the archive
+    file): cfg["items"] / "datasets" by default, cfg["services"] / "services" for the services."""
+    entries = cfg["items"] if entries is None else entries
     year = now.year
     start_year = dt.datetime(year, 1, 1, tzinfo=UTC)
     first_hist = min((parse_iso(r["checked"]) for r in history_items), default=None)
@@ -749,12 +875,15 @@ def availability_year(cfg, history_items, incidents, now, archive_dir=None, cap_
         path = os.path.join(archive_dir, "availability", name + ".json") if archive_dir else None
         per_key = None
         doc = load(path) if end < now and path else None
-        if isinstance(doc, dict) and doc.get("datasets"):
+        if isinstance(doc, dict) and doc.get(section):
             per_key = {k: (*month_minutes(a), a.get("since"), a.get("incidents", 0))
-                       for k, a in doc["datasets"].items()}
+                       for k, a in doc[section].items()}
+        elif isinstance(doc, dict) and doc.get("datasets"):
+            per_key = {}  # archived before this section existed: not missing, but nothing to add
         elif first_hist and first_hist < end:
             per_key = {k: (a["minutes"], False, a["since"], a["incidents"])
-                       for k, a in availability(cfg, history_items, incidents, end, cap_min=cap_min, start=month).items()}
+                       for k, a in availability(cfg, history_items, incidents, end, cap_min=cap_min, start=month,
+                                                entries=entries).items()}
         if per_key is None:
             if sums:  # months before monitoring started are not missing
                 months_missing.append(name)
@@ -770,11 +899,11 @@ def availability_year(cfg, history_items, incidents, now, archive_dir=None, cap_
         month = end
     floor2 = lambda v: math.floor(v * 100) / 100
     out = {}
-    for c in cfg["items"]:
+    for c in rated(entries):
         k = c["key"]
         mins = sums.get(k)
         observed = mins and mins["ok"] + mins["warn"] + mins["bad"]
-        if c.get("ok_max_min") is None or not observed:
+        if not observed:
             continue
         pct = floor2(100 * mins["ok"] / observed)
         target = c.get("availability_target_pct")
@@ -836,6 +965,7 @@ def archive_month(cfg, history, history_items, incidents, now, archive_dir, cap_
                              f"later than the archived {old_first}; {name} is left as it is")
     checks = sorted({r["checked"] for r in items})
     avail = availability(cfg, items, incidents, end, cap_min=cap_min, start=start)
+    svc = availability(cfg, items, incidents, end, cap_min=cap_min, start=start, entries=cfg.get("services", []))
     doc = {
         "month": name,
         "start": iso(start),
@@ -852,6 +982,8 @@ def archive_month(cfg, history, history_items, incidents, now, archive_dir, cap_
                                 "realtime": bool(c.get("realtime")), "show_availability": bool(c.get("show_availability")),
                                 **avail[c["key"]]}
                      for c in cfg["items"] if c["key"] in avail},
+        "services": {s["key"]: {"name": s.get("name"), "kind": s["kind"], **svc[s["key"]]}
+                     for s in cfg.get("services", []) if s["key"] in svc},
         "incidents": sorted((x for x in incidents if start <= parse_iso(x["start"]) < end), key=lambda x: x["start"]),
     }
     os.makedirs(os.path.dirname(path), exist_ok=True)
@@ -865,6 +997,19 @@ def archive_month(cfg, history, history_items, incidents, now, archive_dir, cap_
     return path
 
 
+def services_doc(cfg, services, checked, avail, year):
+    """services.json (and «services» in api/v1/status.json): the latest service check with names and
+    the service availability over 30 days and the current year."""
+    by_key = {s["key"]: s for s in services}
+    out = []
+    for s in cfg.get("services", []):
+        r = by_key.get(s["key"], {"key": s["key"], "status": "unknown"})
+        out.append({**r, "name": s.get("name"), "kind": s["kind"], "hosts": s.get("hosts", []),
+                    **({"availability": avail[s["key"]]} if s["key"] in avail else {}),
+                    **({"availability_year": year[s["key"]]} if s["key"] in year else {})})
+    return {"checked": checked, "services": out}
+
+
 def api_status(cfg, rows, history, history_items, now, checked, avail=None):
     """Public status document (api/v1/status.json): the latest check with names, links and targets,
     plus the share of checks with status ok per item over the last 24 hours and 30 days."""
@@ -874,7 +1019,7 @@ def api_status(cfg, rows, history, history_items, now, checked, avail=None):
     base = f"https://{repo.split('/')[0].lower()}.github.io/{repo.split('/')[1]}/" if "/" in repo else "../../"
 
     def share(key, hours):
-        rs = [r for r in history_items if r["key"] == key and r["status"] != "pause"
+        rs = [r for r in history_items if r["key"] == key and r["status"] not in ("pause", "unknown")
               and (now - parse_iso(r["checked"])).total_seconds() <= hours * 3600]
         return round(100 * sum(r["status"] == "ok" for r in rs) / len(rs), 1) if rs else None
 
@@ -981,15 +1126,23 @@ def newest_access(api, c, ref):
 
 def check_item(api, c, now):
     """One check of one configured item: measure, rate, test the download and give the reason of a
-    failure. Returns (row of status.json, name of the measurement error or None)."""
-    m, error = {}, None
+    failure. Returns (row of status.json, name of the measurement error or None, its origin: "service",
+    "monitor" or None). An error of the monitor itself makes the check "unknown" (reason monitor_error);
+    an error of the STAC API makes it down (reason check_failed)."""
+    m, error, origin = {}, None, None
     try:
         m = measure_item(api, c, now)
     except Exception as e:  # network or format error for this item
         print(f"warning: {c['key']}: {e}", file=sys.stderr)
-        error = type(e).__name__
+        error, origin = type(e).__name__, error_origin(e)
     updated, ref, available = m.get("updated"), m.get("ref"), m.get("available")
     run, coverage, model_run = m.get("run"), m.get("coverage"), m.get("model_run")
+    if origin == "monitor" and c.get("ok_max_min") is not None:
+        # an error of the monitor says nothing about the data: the time counts as unknown, not as down
+        row = {"key": c["key"], "collection": c["collection"], "group": c["group"], "metric": c["metric"],
+               "updated": None, "ref_time": None, "available": None, "value_min": None, "status": "unknown",
+               "checked": iso(now), "reason": "monitor_error", "detail": error}
+        return row, error, origin
     status, value = classify(c, now, updated, ref, available)
     # forecast models: up to date, but the model run has gaps (parameters missing at its last horizon)
     if c["metric"] == "age" and run and not run["complete"] and status == "ok":
@@ -1017,7 +1170,7 @@ def check_item(api, c, now):
            **({"model_run": model_run} if model_run else {}),
            **({"access": access} if access else {}),
            **({"reason": reason, "detail": detail} if reason else {})}
-    return row, error
+    return row, error, origin
 
 
 def load(path):
@@ -1050,7 +1203,7 @@ def main():
     rows, items, failures = [], [], 0
     counts = {"realtime_total": 0, "realtime_ok": 0, "monitored_total": 0, "monitored_ok": 0}
     for c in cfg["items"]:
-        row, error = check_item(api, c, now)
+        row, error, _origin = check_item(api, c, now)
         rows.append(row)
         failures += bool(error)
         status = row["status"]
@@ -1059,7 +1212,7 @@ def main():
         items.append({"checked": checked, "key": c["key"], "status": status, "value_min": row["value_min"],
                       **({"reason": row["reason"]} if row.get("reason") else {}),
                       **({"detail": row["detail"]} if row.get("detail") else {})})
-        if status == "pause":
+        if status in ("pause", "unknown"):
             continue
         counts["monitored_total"] += 1
         counts["monitored_ok"] += status == "ok"
@@ -1067,8 +1220,18 @@ def main():
             counts["realtime_total"] += 1
             counts["realtime_ok"] += status == "ok"
 
-    if failures == len(cfg["items"]):
-        sys.exit("STAC API not reachable, nothing written")
+    # service availability (catalog, S3 at CSCS), separate from the data availability above
+    services = check_services(cfg, api, rows)
+    for sv in services:
+        print(f"  service {sv['key']}: {sv['status']}" + (f" ({sv['detail']})" if sv.get("detail") else ""))
+    # Nothing worked: if even the reference outside MeteoSwiss and FSDI cannot be reached, the monitor
+    # is offline (unknown, nothing written). Otherwise the STAC API is down, and that is written: the
+    # services count as down, and so do all datasets, because users cannot get the data either.
+    if failures == len(cfg["items"]) and any(sv["status"] == "unknown" for sv in services):
+        sys.exit("monitor offline (STAC API and reference not reachable), nothing written")
+    items += [{"checked": checked, "key": sv["key"], "status": sv["status"],
+               **({"response_ms": sv["response_ms"]} if sv.get("response_ms") is not None else {}),
+               **({"detail": sv["detail"]} if sv.get("detail") else {})} for sv in services]
 
     keep = lambda r: (now - parse_iso(r["checked"])).days < RETENTION_DAYS
     history = [r for r in load(os.path.join(args.data, "history.json")) if keep(r)]
@@ -1110,8 +1273,14 @@ def main():
     for row in rows:
         if row["key"] in year:
             row["availability_year"] = year[row["key"]]
+    svc_avail = availability(cfg, history_items, incidents["incidents"], now, entries=cfg.get("services", []))
+    svc_year = availability_year(cfg, history_items, incidents["incidents"], now, archive_dir=args.archive,
+                                 entries=cfg.get("services", []), section="services")
+    svc_doc = services_doc(cfg, services, checked, svc_avail, svc_year)
     dump("status.json", rows)
-    dump("api-status.json", api_status(cfg, rows, history, history_items, now, checked, avail))
+    dump("services.json", svc_doc)
+    dump("api-status.json", {**api_status(cfg, rows, history, history_items, now, checked, avail),
+                             "services": svc_doc["services"]})
     dump("history.json", history)
     dump("history_items.json", history_items, compact=True)
     print(f"{checked}: real-time up to date {counts['realtime_ok']}/{counts['realtime_total']}, "

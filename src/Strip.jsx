@@ -6,7 +6,8 @@ import styles from './styles.module.css';
 
 const HOURS = 72;
 const HOUR_MS = 3600e3;
-const RANK = {pause: 0, ok: 1, warn: 2, bad: 3};
+// unknown (error of the monitor itself) ranks like pause: it never hides a measured status of the hour
+const RANK = {pause: 0, unknown: 0, ok: 1, warn: 2, bad: 3};
 
 export default function Strip({checks, end, firstEver, t, incidents = []}) {
   const [sel, setSel] = useState(-1);

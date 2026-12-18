@@ -189,33 +189,33 @@ class CheckItem(unittest.TestCase):
             return m.check_item("api", self.cfg, self.now)
 
     def test_ok(self):
-        row, error = self.check({"updated": t("2026-11-24T11:50")}, {"ok": True, "host": "h", "http_status": 206})
+        row, error, *_ = self.check({"updated": t("2026-11-24T11:50")}, {"ok": True, "host": "h", "http_status": 206})
         self.assertEqual((row["status"], row["value_min"], row["updated"], error), ("ok", 10.0, "2026-11-24T11:50:00Z", None))
         self.assertNotIn("reason", row)
         self.assertEqual(row["checked"], "2026-11-24T12:00:00Z")
 
     def test_failed_download_makes_it_down(self):
         access = {"ok": False, "host": "rgw.cscs.ch", "http_status": 503, "error": "HTTP 503"}
-        row, _ = self.check({"updated": t("2026-11-24T11:50")}, access)
+        row, _, *_ = self.check({"updated": t("2026-11-24T11:50")}, access)
         self.assertEqual((row["status"], row["reason"], row["detail"]), ("bad", "download_failed", "HTTP 503, rgw.cscs.ch"))
         self.assertEqual(row["access"], access)
 
     def test_no_download_test_when_already_down(self):
         with mock.patch.object(m, "measure_item", return_value={"updated": t("2026-11-24T10:00")}), \
                 mock.patch.object(m, "newest_access") as access:
-            row, _ = m.check_item("api", self.cfg, self.now)
+            row, _, *_ = m.check_item("api", self.cfg, self.now)
         access.assert_not_called()
         self.assertEqual((row["status"], row["reason"]), ("bad", "no_new_data"))
 
     def test_measurement_error(self):
         with mock.patch("sys.stderr"):
-            row, error = self.check(error=OSError("timeout"))
+            row, error, *_ = self.check(error=OSError("timeout"))
         self.assertEqual((row["status"], row["reason"], row["detail"], error), ("bad", "check_failed", "OSError", "OSError"))
 
     def test_measurement_error_of_static_item_is_reported(self):
         static = {**self.cfg, "ok_max_min": None, "warn_max_min": None}
         with mock.patch.object(m, "measure_item", side_effect=OSError), mock.patch("sys.stderr"):
-            row, error = m.check_item("api", static, self.now)
+            row, error, *_ = m.check_item("api", static, self.now)
         self.assertEqual((row["status"], error), ("static", "OSError"))
 
 
@@ -543,7 +543,7 @@ class RunCompleteness(unittest.TestCase):
         with mock.patch.object(m, "measure_item", return_value={"updated": t("2026-11-30T08:00"), "run": run,
                                                               "model_run": "2026-11-30T06:00:00Z"}), \
              mock.patch.object(m, "newest_access", return_value={"ok": True, "host": "h", "http_status": 206}):
-            row, _ = m.check_item("api", c, now)
+            row, _, *_ = m.check_item("api", c, now)
         self.assertEqual(row["status"], "warn")
         self.assertEqual((row["reason"], row["detail"]), ("run_incomplete", "150/200"))
         self.assertEqual(row["run_ref"], "2026-11-30T06:00:00Z")
@@ -692,3 +692,116 @@ class AvailabilityYear(unittest.TestCase):
                  {"key": "a", "checked": "2026-11-30T11:30:00Z", "status": "pause"}]
         a = m.availability(self.CFG, items, [], t("2026-11-30T12:00"))["a"]
         self.assertEqual(a["minutes"], {"ok": 30, "warn": 0, "bad": 0, "pause": 30, "unknown": 0})
+
+
+class ErrorOrigin(unittest.TestCase):
+    """Data availability: only errors of a service count as down, errors of the monitor as unknown."""
+    cfg = CheckItem.cfg
+    now = CheckItem.now
+
+    def check(self, error):
+        with mock.patch.object(m, "measure_item", side_effect=error), mock.patch.object(m, "newest_access"), \
+                mock.patch("sys.stderr"), mock.patch("builtins.print"):
+            return m.check_item("api", self.cfg, self.now)
+
+    def test_service_errors_make_it_down(self):
+        import urllib.error
+        for e in (urllib.error.URLError("refused"), TimeoutError(), json.JSONDecodeError("x", "", 0),
+                  urllib.error.HTTPError("u", 502, "Bad Gateway", {}, None)):
+            row, _, origin = self.check(e)
+            self.assertEqual((row["status"], row["reason"], origin), ("bad", "check_failed", "service"), e)
+
+    def test_monitor_errors_are_unknown(self):
+        for e in (KeyError("properties"), TypeError(), IndexError()):
+            row, error, origin = self.check(e)
+            self.assertEqual((row["status"], row["reason"], row["detail"], origin),
+                             ("unknown", "monitor_error", type(e).__name__, "monitor"))
+
+    def test_unknown_time_does_not_count(self):
+        cfg = {"items": [AGE]}
+        items = [{"key": "a", "checked": "2026-11-10T10:00:00Z", "status": "ok"},
+                 {"key": "a", "checked": "2026-11-10T10:30:00Z", "status": "unknown"},
+                 {"key": "a", "checked": "2026-11-10T11:00:00Z", "status": "bad"}]
+        a = m.availability(cfg, items, [], t("2026-11-10T11:30"))["a"]
+        self.assertEqual(a["minutes"], {"ok": 30.0, "warn": 0.0, "bad": 30.0, "pause": 0.0, "unknown": 30.0})
+        self.assertEqual(a["available_pct"], 50.0)
+
+
+CAT = {"key": "svc-catalog", "kind": "catalog", "hosts": ["data.geo.admin.ch"]}
+S3 = {"key": "svc-cscs-s3", "kind": "s3", "url": "https://rgw.cscs.ch/", "hosts": ["rgw.cscs.ch"]}
+UP = {"ok": True, "http_status": 200, "response_ms": 120}
+
+
+def dl(host, ok, status):
+    return {"access": {"ok": ok, "host": host, "http_status": status, **({} if ok else {"error": f"HTTP {status}"})}}
+
+
+class Services(unittest.TestCase):
+    cfg = {"services": [CAT, S3], "reference_url": "https://ref/"}
+
+    def run_(self, rows, **probes):
+        return {r["key"]: r for r in m.check_services(self.cfg, "https://api", rows,
+                                                      probes={"collections": UP, "search": UP,
+                                                              "endpoint:svc-cscs-s3": UP, "reference": UP, **probes})}
+
+    def test_all_operational(self):
+        r = self.run_([dl("data.geo.admin.ch", True, 206), dl("rgw.cscs.ch", True, 206)])
+        self.assertEqual((r["svc-catalog"]["status"], r["svc-cscs-s3"]["status"]), ("ok", "ok"))
+        self.assertEqual(r["svc-cscs-s3"]["downloads"], "1/1 downloads ok")
+
+    def test_catalog_down(self):
+        r = self.run_([], collections={"ok": False, "http_status": 503, "error": "HTTP 503"})
+        self.assertEqual(r["svc-catalog"]["status"], "bad")
+        self.assertIn("collections: HTTP 503", r["svc-catalog"]["detail"])
+
+    def test_s3_down_by_downloads_although_gateway_answers(self):
+        r = self.run_([dl("rgw.cscs.ch", False, 503), dl("rgw.cscs.ch", False, None)])
+        self.assertEqual(r["svc-cscs-s3"]["status"], "bad")
+        self.assertEqual(r["svc-catalog"]["status"], "ok")
+
+    def test_single_missing_file_is_not_a_service_outage(self):
+        r = self.run_([dl("rgw.cscs.ch", False, 404)])
+        self.assertEqual(r["svc-cscs-s3"]["status"], "ok")
+
+    def test_one_successful_download_is_enough(self):
+        r = self.run_([dl("rgw.cscs.ch", False, 503), dl("rgw.cscs.ch", True, 206)])
+        self.assertEqual(r["svc-cscs-s3"]["status"], "ok")
+
+    def test_monitor_offline_is_unknown(self):
+        down = {"ok": False, "http_status": None, "error": "URLError"}
+        r = self.run_([], collections=down, search=down, reference=down)
+        self.assertEqual({x["status"] for x in r.values()}, {"unknown"})
+
+    def test_probe_s3_gateway_403_counts_as_operational(self):
+        import urllib.error
+        err = urllib.error.HTTPError("https://rgw.cscs.ch/", 403, "Forbidden", {}, None)
+        with mock.patch("urllib.request.urlopen", side_effect=err):
+            res = m.probe("https://rgw.cscs.ch/", tries=1, accept=lambda st, b: st < 500)
+        self.assertEqual((res["ok"], res["http_status"]), (True, 403))
+        with mock.patch("urllib.request.urlopen", side_effect=TimeoutError()):
+            res = m.probe("https://rgw.cscs.ch/", tries=1, accept=lambda st, b: st < 500)
+        self.assertEqual((res["ok"], res["error"]), (False, "TimeoutError"))
+
+
+class ServiceAvailability(unittest.TestCase):
+    cfg = {"items": [AGE], "services": [CAT]}
+
+    def test_time_weighted_with_outages(self):
+        items = [{"key": "svc-catalog", "checked": f"2026-11-10T10:{mm}:00Z", "status": st}
+                 for mm, st in (("00", "ok"), ("15", "bad"), ("30", "ok"), ("45", "bad"))]
+        a = m.availability(self.cfg, items, [], t("2026-11-10T11:00"), entries=self.cfg["services"])["svc-catalog"]
+        self.assertEqual((a["available_pct"], a["downtime_min"], a["incidents"]), (50.0, 30, 2))
+        # datasets are not mixed with services
+        self.assertNotIn("svc-catalog", m.availability(self.cfg, items, [], t("2026-11-10T11:00")))
+
+    def test_year_reads_services_from_archive(self):
+        with tempfile.TemporaryDirectory() as d:
+            os.makedirs(os.path.join(d, "availability"))
+            with open(os.path.join(d, "availability", "2027-01.json"), "w") as f:
+                json.dump({"datasets": {"a": {"minutes": {"ok": 60, "warn": 0, "bad": 0, "pause": 0}}},
+                           "services": {"svc-catalog": {"minutes": {"ok": 90, "warn": 0, "bad": 10, "pause": 0},
+                                                        "since": "2027-01-01T00:00:00Z", "incidents": 1}}}, f)
+            y = m.availability_year(self.cfg, [{"key": "a", "checked": "2027-02-01T00:00:00Z", "status": "ok"}], [],
+                                    t("2027-02-01T00:10"), archive_dir=d, entries=self.cfg["services"],
+                                    section="services")["svc-catalog"]
+        self.assertEqual((y["available_pct"], y["downtime_min"], y["incidents"]), (90.0, 10, 1))

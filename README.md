@@ -19,10 +19,11 @@ Documentation of the data itself: [opendatadocs.meteoswiss.ch](https://opendatad
 - **STAC API banner** – if the API itself is down or slow, a banner shows which parts still work (catalogue, search, file download) and how current the values on the page are.
 - **Last 72 hours** – one bar per hour for each group (A–E) and each dataset.
 - **Incidents** – outages of the last 30 days, with affected datasets and likely cause.
-- **Availability** – share of time each real-time and forecast dataset was up to date over 30 days and the current year.
+- **Availability** – share of time each real-time and forecast dataset was up to date over 30 days (the calendar year is in the JSON data).
+- **Availability of the services** – separately: share of time the catalogue (STAC API, data.geo.admin.ch) and the S3 object storage at CSCS were operational.
   **Provisional until 18 January 2027:** the history has no checks from 1 to 13 December 2026, and since 18 December 2026 radar data are measured per product. Only from 18 January 2027 on do the 30 days consist of complete checks with the current rules ([details](docs/availability.md#provisional-figures)).
 
-«Up to date» means *current data could be downloaded* – not just that the server answered. Figures are therefore lower than those of pure reachability monitors.
+«Up to date» means *current data could be downloaded completely and on time* – not just that the server answered. Figures are therefore lower than those of pure reachability monitors. Whether the services themselves were operational is measured separately ([details](docs/availability.md#two-kinds-of-availability)).
 
 ## Use the data
 
