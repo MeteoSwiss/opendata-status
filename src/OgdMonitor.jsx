@@ -59,6 +59,15 @@ function availSince(a, now) {
   return now - since < (a.days - 0.5) * 86400e3 ? since : null;
 }
 
+// availability figures marked provisional until config availability_provisional_until (a day in
+// Europe/Zurich, e.g. after a gap in the history); null once that day has begun
+function provisionalUntil(now) {
+  const v = config.availability_provisional_until;
+  if (!v) return null;
+  const until = new Date(`${v}T00:00:00+01:00`);
+  return now < until ? until : null;
+}
+
 function fmtSince(d, t, short = false) {
   return d.toLocaleDateString(t.intl, short
     ? {timeZone: 'Europe/Zurich', day: 'numeric', month: 'short'}
@@ -89,6 +98,7 @@ function Availability({rows, name, locale, now, t}) {
     <div className={styles.section} id="availability">
       <p className={styles.h2}>{t.availTitle(since && fmtSince(since, t))}</p>
       <p className={`${styles.small} ${styles.sub2}`}>{t.availSub}</p>
+      {provisionalUntil(now) && <p className={styles.notice} role="note">{t.availProvisional(fmtSince(provisionalUntil(now), t))}</p>}
       <div className={styles.tableWrap}>
         <table className={styles.availTable}>
           <thead>
@@ -352,7 +362,7 @@ export default function OgdMonitor({locale = 'en', dataUrl = DEFAULT_DATA_URL, r
           : <Strip checks={itemChecks(r)} end={now} firstEver={firstEver} t={t}
               incidents={incidents.filter((x) => x.datasets.some((d) => d.key === r.c.key))} />}
         <p className={styles.statLine}>{segments(r.c.collection.replace('ch.meteoschweiz.', '')
-          + (r.avail && r.c.show_availability ? ` · ${t.availSeg(fmtPct2(r.avail.available_pct, t), availSince(r.avail, now) && fmtSince(availSince(r.avail, now), t, true))}` : '') + ' · ' + (r.c.metric === 'latency'
+          + (r.avail && r.c.show_availability ? ` · ${t.availSeg(fmtPct2(r.avail.available_pct, t), availSince(r.avail, now) && fmtSince(availSince(r.avail, now), t, true))}${provisionalUntil(now) ? ` (${t.availSegProvisional})` : ''}` : '') + ' · ' + (r.c.metric === 'latency'
           ? t.metaLat(fmtAge(r.c.ok_max_min, t), fmtTime(r.m.ref, t))
             + (r.m.run ? ` · ${r.m.run.complete ? t.allParams(r.m.run.expected) : t.someParams(r.m.run.files, r.m.run.expected)}` : '')
             + (r.stalled ? ` · ${t.noNewData}` : '')

@@ -20,6 +20,7 @@ Documentation of the data itself: [opendatadocs.meteoswiss.ch](https://opendatad
 - **Last 72 hours** – one bar per hour for each group (A–E) and each dataset.
 - **Incidents** – outages of the last 30 days, with affected datasets and likely cause.
 - **Availability** – share of time each real-time and forecast dataset was up to date over 30 days and the current year.
+  **Provisional until 18 January 2027:** the history has no checks from 1 to 13 December 2026, and since 18 December 2026 radar data are measured per product. Only from 18 January 2027 on do the 30 days consist of complete checks with the current rules ([details](docs/availability.md#provisional-figures)).
 
 «Up to date» means *current data could be downloaded* – not just that the server answered. Figures are therefore lower than those of pure reachability monitors.
 
