@@ -1,0 +1,31 @@
+name: Test outage issue
+
+# One-off test of the e-mail notification for outage issues: opens an issue as github-actions[bot],
+# the same way as scripts/outage_issue.py does. Run by hand (Actions → Test outage issue → Run workflow),
+# then close the issue and delete this file.
+
+on:
+  workflow_dispatch:
+
+permissions:
+  issues: write
+
+jobs:
+  test-issue:
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    env:
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - name: Open test issue
+        run: |
+          gh label create realtime-outage --color fbca04 \
+            --description "Outage of real-time data longer than 45 minutes (opened automatically)" 2>/dev/null || true
+          gh issue create --label realtime-outage \
+            --title "TEST: notification for outage issues (no real outage)" \
+            --body "This is a test issue to check the e-mail notification for outage issues.
+
+          There is **no outage**. Opened by the workflow *Test outage issue*, run ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}.
+
+          Please close this issue after the test and delete .github/workflows/test-outage-issue.yml."
