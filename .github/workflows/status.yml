@@ -6,7 +6,10 @@ name: Open Data Status
 #
 # The branch `monitor-data` is rewritten as a single commit on every run (force push),
 # so its git history does not grow. Do not protect this branch.
-# On the very first run (branch missing) the history starts from the files in seed/.
+# On the very first run (neither monitor-data nor monitor-archive exists) the history starts from
+# the files in seed/. Before every check, checks missing in the history are restored from the
+# monthly archive (scripts/restore_history.py): normally none, after a loss of monitor-data all
+# archived months still within the 35-day retention. Checks of the current month cannot be restored.
 #
 # Monthly archive on the branch `monitor-archive`: the first check of a month adds the availability
 # and the raw checks of the previous calendar month (availability/YYYY-MM.json, history/YYYY-MM.json.gz).
@@ -51,19 +54,34 @@ jobs:
       - name: Fetch previous history
         run: |
           mkdir -p data
+          if git ls-remote --exit-code --heads "$REPO_URL" monitor-archive > /dev/null; then
+            git clone -q --branch monitor-archive "$REPO_URL" archive
+            has_archive=1
+          else
+            echo "No branch monitor-archive yet: it is created with the first archived month"
+            mkdir archive && git -C archive init -q -b monitor-archive
+            has_archive=
+          fi
           if git ls-remote --exit-code --heads "$REPO_URL" monitor-data > /dev/null; then
             git clone --depth 1 --branch monitor-data "$REPO_URL" prev
-            cp prev/history.json prev/history_items.json data/ 2>/dev/null || true
+            for f in history.json history_items.json; do
+              if [ -f "prev/$f" ]; then cp "prev/$f" data/
+              else echo "::warning::$f missing on branch monitor-data: the history restarts, archived months are restored"; fi
+            done
+          elif [ -n "$has_archive" ]; then
+            # never fall back to seed/ once an archive exists: the archived months are restored before the check
+            echo "::warning::branch monitor-data missing: history restored from monitor-archive, checks of the current month are lost"
           elif [ -f seed/history.json ]; then
             echo "No branch monitor-data yet: starting from seed/"
             cp seed/history.json seed/history_items.json data/
           fi
-          if git ls-remote --exit-code --heads "$REPO_URL" monitor-archive > /dev/null; then
-            git clone -q --branch monitor-archive "$REPO_URL" archive
-          else
-            echo "No branch monitor-archive yet: it is created with the first archived month"
-            mkdir archive && git -C archive init -q -b monitor-archive
-          fi
+
+      # adds archived checks that are missing in the history (normally none; after a loss of
+      # monitor-data all archived months still within the 35-day retention). Never blocks the check.
+      - name: Restore history from archive
+        continue-on-error: true
+        timeout-minutes: 2
+        run: python3 scripts/restore_history.py --data data --archive archive
 
 # the rating rules exist in Python (check, history) and JavaScript (live status in the
 # browser); both run the shared cases in tests/cases.json
