@@ -4,6 +4,7 @@ Run: python3 -m unittest discover -s tests
 """
 import datetime as dt
 import json
+import math
 import os
 import sys
 import tempfile
@@ -613,3 +614,61 @@ class NewestFilled(unittest.TestCase):
              mock.patch.object(m.time, "sleep") as sl:
             self.assertEqual(m.newest_filled_item("api", "c")["id"], "f")
         sl.assert_not_called()
+
+
+class AvailabilityYear(unittest.TestCase):
+    CFG = {"items": [dict(AGE, show_availability=True)]}
+
+    def write_month(self, d, name, dataset):
+        os.makedirs(os.path.join(d, "availability"), exist_ok=True)
+        with open(os.path.join(d, "availability", name + ".json"), "w") as f:
+            json.dump({"month": name, "datasets": {"a": dataset}}, f)
+
+    def test_archive_and_current_month_added_up(self):
+        with tempfile.TemporaryDirectory() as d:
+            # January from the archive (exact minutes): 31 days, of which 60 min down
+            jan = 31 * 1440
+            self.write_month(d, "2027-01", {"since": "2027-01-01T00:07:00Z", "incidents": 1, "minutes":
+                                            {"ok": jan - 60 - 7, "warn": 0, "bad": 60, "pause": 0, "unknown": 0}})
+            # February from the history: up to date since the first check
+            items = [{"key": "a", "checked": "2027-02-01T00:07:00Z", "status": "ok"},
+                     {"key": "a", "checked": "2027-02-01T00:52:00Z", "status": "ok"}]
+            now = t("2027-02-01T01:07")
+            y = m.availability_year(self.CFG, items, [], now, archive_dir=d)["a"]
+            self.assertEqual(y["year"], 2027)
+            self.assertEqual(y["since"], "2027-01-01T00:07:00Z")
+            self.assertEqual(y["downtime_min"], 60)
+            self.assertEqual(y["incidents"], 1)
+            # 7 min at the start of February without a check
+            self.assertEqual(y["minutes"]["unknown"], 7)
+            self.assertNotIn("months_missing", y)
+            self.assertNotIn("approximate", y)
+            ok = jan - 67 + 60
+            self.assertEqual(y["available_pct"], math.floor(10000 * ok / (ok + 60)) / 100)
+
+    def test_missing_month_counts_as_unknown(self):
+        with tempfile.TemporaryDirectory() as d:
+            self.write_month(d, "2027-01", {"since": "2027-01-01T00:00:00Z", "minutes":
+                                            {"ok": 31 * 1440, "warn": 0, "bad": 0, "pause": 0, "unknown": 0}})
+            items = [{"key": "a", "checked": "2027-03-01T00:00:00Z", "status": "ok"}]
+            y = m.availability_year(self.CFG, items, [], t("2027-03-01T01:00"), archive_dir=d)["a"]
+            self.assertEqual(y["months_missing"], ["2027-02"])
+            self.assertEqual(y["unknown_h"], 28 * 24)
+            self.assertEqual(y["available_pct"], 100.0)
+
+    def test_old_archive_without_minutes_is_approximate(self):
+        with tempfile.TemporaryDirectory() as d:
+            self.write_month(d, "2026-11", {"since": "2026-11-10T00:00:00Z", "observed_h": 10.0,
+                                            "downtime_min": 30, "delayed_min": 0, "unknown_h": 0.0})
+            items = [{"key": "a", "checked": "2026-12-01T00:07:00Z", "status": "ok"}]
+            y = m.availability_year(self.CFG, items, [], t("2026-12-01T00:17"), archive_dir=d)["a"]
+            self.assertTrue(y["approximate"])
+            # 570 of 600 minutes in November, 10 in December
+            self.assertEqual(y["available_pct"], math.floor(10000 * 580 / 610) / 100)
+            self.assertNotIn("months_missing", y)  # January to October: before monitoring started
+
+    def test_monthly_availability_has_minutes(self):
+        items = [{"key": "a", "checked": "2026-11-30T11:00:00Z", "status": "ok"},
+                 {"key": "a", "checked": "2026-11-30T11:30:00Z", "status": "pause"}]
+        a = m.availability(self.CFG, items, [], t("2026-11-30T12:00"))["a"]
+        self.assertEqual(a["minutes"], {"ok": 30, "warn": 0, "bad": 0, "pause": 30, "unknown": 0})

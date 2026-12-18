@@ -51,18 +51,43 @@ function fmtPct2(v, t) {
   return t.intl === 'en-GB' ? `${n}%` : `${n}\u00a0%`;
 }
 
+// Start of the measured period when it is shorter than the nominal period (e.g. after the history
+// was reset), so that the page does not claim 30 days; null when the whole period is covered
+function availSince(a, now) {
+  if (!a || !a.since) return null;
+  const since = new Date(a.since);
+  return now - since < (a.days - 0.5) * 86400e3 ? since : null;
+}
+
+function fmtSince(d, t, short = false) {
+  return d.toLocaleDateString(t.intl, short
+    ? {timeZone: 'Europe/Zurich', day: 'numeric', month: 'short'}
+    : {timeZone: 'Europe/Zurich', day: 'numeric', month: 'long', year: 'numeric'});
+}
+
 // Availability of each dataset over 30 days: share of time up to date and downloadable,
 // downtime and incidents, against its target (computed in scripts/ogd_monitor.py)
-function Availability({rows, name, locale, t}) {
+function Availability({rows, name, locale, now, t}) {
   if (!rows.length) return null;
+  // title: earliest start of the measured period over all rows
+  const starts = rows.map((r) => availSince(r.avail, now)).filter(Boolean);
+  const since = starts.length ? new Date(Math.min(...starts)) : null;
+  // calendar year so far (availability_year); start named while it is later than 2 January
+  const years = rows.filter((r) => r.availYear);
+  const year = years.length ? years[0].availYear.year : null;
+  const yStarts = years.map((r) => r.availYear.since).filter(Boolean).map((d) => new Date(d));
+  const ySince = yStarts.length ? new Date(Math.min(...yStarts)) : null;
+  const yearCol = year && t.availYearCol(year, ySince && ySince - Date.UTC(year, 0, 2) > 0 ? fmtSince(ySince, t, true) : null);
+  const hours = (h) => fmtAge(h * 60, t);
   // targets follow in Q1 2027 (config availability_target_pct); until then no column and no colours
   const withTarget = rows.some((r) => r.avail.target_pct !== undefined);
   const cls = (a) => (a.target_pct === undefined ? '' : a.meets_target ? styles.vOk : a.available_pct >= a.target_pct - 2 ? styles.vWarn : styles.vBad);
-  const cols = withTarget ? t.availCols : t.availCols.slice(0, -1);
+  const base = withTarget ? t.availCols : t.availCols.slice(0, -1);
+  const cols = yearCol ? [...base.slice(0, 6), yearCol, ...base.slice(6)] : base;
   const pct = (v) => fmtPct2(v, t);
   return (
     <div className={styles.section} id="availability">
-      <p className={styles.h2}>{t.availTitle}</p>
+      <p className={styles.h2}>{t.availTitle(since && fmtSince(since, t))}</p>
       <p className={`${styles.small} ${styles.sub2}`}>{t.availSub}</p>
       <div className={styles.tableWrap}>
         <table className={styles.availTable}>
@@ -70,7 +95,7 @@ function Availability({rows, name, locale, t}) {
             <tr>{cols.map((h, i) => <th key={i} className={[i && styles.num, (i === 2 || i === 4) && styles.optional].filter(Boolean).join(' ') || undefined}>{h}</th>)}</tr>
           </thead>
           <tbody>
-            {rows.map(({c, avail: a}) => (
+            {rows.map(({c, avail: a, availYear: y}) => (
               <tr key={c.key}>
                 <td className={c.sub ? styles.availSub : undefined}>{c.doc ? <a href={docUrl(c.doc, locale)}>{name(c)}</a> : name(c)}</td>
                 <td className={`${styles.num} ${cls(a)}`}>{pct(a.available_pct)}</td>
@@ -78,6 +103,7 @@ function Availability({rows, name, locale, t}) {
                 <td className={styles.num}>{fmtAge(a.downtime_min, t)}</td>
                 <td className={`${styles.num} ${styles.optional}`}>{fmtAge(a.delayed_min, t)}</td>
                 <td className={styles.num}>{a.incidents}</td>
+                {yearCol && <td className={`${styles.num} ${y ? cls(y) : ''}`} title={y ? t.availYearTip(hours(y.observed_h), hours(y.unknown_h)) : undefined}>{y ? pct(y.available_pct) : '–'}</td>}
                 {withTarget && <td className={styles.num}>{a.target_pct === undefined ? '–' : pct(a.target_pct)}</td>}
               </tr>
             ))}
@@ -208,9 +234,10 @@ export default function OgdMonitor({locale = 'en', dataUrl = DEFAULT_DATA_URL, r
       const runGaps = c.run_check && latest && recent && latest.run_complete === false && latest.run_ref
         ? {ref: new Date(latest.run_ref), files: latest.run_files, expected: latest.run_files_expected, checked: new Date(latest.checked)} : null;
       if (runGaps && cls === 'ok') cls = 'warn';
-      // availability over 30 days, computed by the scheduled check from the history
+      // availability over 30 days (or since the history starts), computed by the scheduled check
       const avail = latest && latest.availability;
-      return {c, m: res.m, value: res.value, stalled: res.stalled, cls, noAccess, runGaps, source: res.source, at: res.at, avail};
+      const availYear = latest && latest.availability_year;
+      return {c, m: res.m, value: res.value, stalled: res.stalled, cls, noAccess, runGaps, source: res.source, at: res.at, avail, availYear};
     });
   }, [now, live, history, liveMaxMs]);
 
@@ -325,7 +352,7 @@ export default function OgdMonitor({locale = 'en', dataUrl = DEFAULT_DATA_URL, r
           : <Strip checks={itemChecks(r)} end={now} firstEver={firstEver} t={t}
               incidents={incidents.filter((x) => x.datasets.some((d) => d.key === r.c.key))} />}
         <p className={styles.statLine}>{segments(r.c.collection.replace('ch.meteoschweiz.', '')
-          + (r.avail && r.c.show_availability ? ` · ${t.availSeg(fmtPct2(r.avail.available_pct, t))}` : '') + ' · ' + (r.c.metric === 'latency'
+          + (r.avail && r.c.show_availability ? ` · ${t.availSeg(fmtPct2(r.avail.available_pct, t), availSince(r.avail, now) && fmtSince(availSince(r.avail, now), t, true))}` : '') + ' · ' + (r.c.metric === 'latency'
           ? t.metaLat(fmtAge(r.c.ok_max_min, t), fmtTime(r.m.ref, t))
             + (r.m.run ? ` · ${r.m.run.complete ? t.allParams(r.m.run.expected) : t.someParams(r.m.run.files, r.m.run.expected)}` : '')
             + (r.stalled ? ` · ${t.noNewData}` : '')
@@ -454,7 +481,7 @@ export default function OgdMonitor({locale = 'en', dataUrl = DEFAULT_DATA_URL, r
 
       <Incidents incidents={history && history.incidents} byKey={byKey} name={name} t={t} />
 
-      <Availability rows={rows.filter((r) => r.avail && r.c.show_availability)} name={name} locale={locale} t={t} />
+      <Availability rows={rows.filter((r) => r.avail && r.c.show_availability)} name={name} locale={locale} now={now} t={t} />
 
       <details className={styles.details}>
         <summary>{t.staticTitle}</summary>
