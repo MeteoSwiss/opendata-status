@@ -52,3 +52,17 @@ test('measureWithDeadline: a stalled STAC API makes the measurement fail', async
   tc.mock.timers.tick(50);
   await assert.rejects(measuring, /smn: timeout/);
 });
+
+import fs from 'node:fs';
+import {serviceForHost, servicesForIncident} from '../src/statusPages.mjs';
+
+const SERVICES = JSON.parse(fs.readFileSync(new URL('../config.json', import.meta.url))).services;
+
+test('status pages: host and incident layer lead to the operator', () => {
+  assert.equal(serviceForHost(SERVICES, 'rgw.cscs.ch').status_page, 'https://status.cscs.ch/');
+  assert.equal(serviceForHost(SERVICES, 'data.geo.admin.ch').status_page, 'https://docs.geo.admin.ch/page/status-page.html');
+  assert.equal(serviceForHost(SERVICES, 'example.org'), null);
+  assert.deepEqual(servicesForIncident(SERVICES, {layer: 'storage', hosts: ['rgw.cscs.ch']}).map((s) => s.key), ['svc-cscs-s3']);
+  assert.deepEqual(servicesForIncident(SERVICES, {layer: 'catalog'}).map((s) => s.key), ['svc-catalog']);
+  assert.deepEqual(servicesForIncident(SERVICES, {layer: 'delivery'}), []);
+});

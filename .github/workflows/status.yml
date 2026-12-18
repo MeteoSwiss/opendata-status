@@ -68,6 +68,8 @@ jobs:
               if [ -f "prev/$f" ]; then cp "prev/$f" data/
               else echo "::warning::$f missing on branch monitor-data: the history restarts, archived months are restored"; fi
             done
+            # latest service check, for the page while a check fails (absent before the first service check)
+            [ -f prev/services.json ] && cp prev/services.json data/ || true
           elif [ -n "$has_archive" ]; then
             # never fall back to seed/ once an archive exists: the archived months are restored before the check
             echo "::warning::branch monitor-data missing: history restored from monitor-archive, checks of the current month are lost"
@@ -90,9 +92,10 @@ jobs:
           python3 -m unittest discover -s tests
           node --test tests/cases.test.mjs tests/stac.test.mjs tests/apiStatus.test.mjs
       
-      # When the STAC API is not reachable at all, the check writes nothing and fails. The page is
-      # still built and deployed with the previous history, so that changes to the page (e.g. the
-      # banner about the STAC API) go live during an outage too.
+      # When the STAC API is not reachable at all, the check records the outage (catalogue and all
+      # datasets down). Only when the reference outside MeteoSwiss and FSDI cannot be reached either
+      # (the runner is offline) does it write nothing and fail. The page is still built and deployed
+      # with the previous history, so that changes to the page go live in that case too.
       - name: Run check
         id: check
         continue-on-error: true
@@ -113,7 +116,7 @@ jobs:
           git init -q -b monitor-data
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add README.md status.json history.json history_items.json
+          git add README.md status.json history.json history_items.json services.json
           git commit -q -m "Open Data Status check $(date -u +%Y-%m-%dT%H:%M:%SZ)"
           git push -q --force "$REPO_URL" monitor-data
           rm -rf .git README.md

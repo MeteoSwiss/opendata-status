@@ -1,6 +1,50 @@
 {
- "description": "Configuration of the OGD monitor, shared by scripts/ogd_monitor.py and src/OgdMonitor.jsx. One entry per monitored product. metric 'age': minutes since the collection's newest item was updated; metric 'latency': publication latency in minutes, i.e. time from the data's reference time (timestamp in the file name, or newest reference_timestamp in a *_now.csv) to its availability (asset creation on the STAC API, or for *_now.csv the asset's 'updated' time on the STAC API). ok_max_min: up to this counts as up to date; warn_max_min: up to this counts as delayed, beyond as down. For latency entries, a product also counts as down when its newest reference time is older than interval_min + warn_max_min (no new data). null thresholds = static, not monitored. realtime: counts towards OKR O3-KR1. The order of items is the display order (as in the documentation); sub: true marks a single station shown under its collection. doc: path of the documentation page (without locale); null = title without link. monitoring_pending: true shows 'monitoring to follow' instead of the history strip. source.complete_run: true measures latency until the last file of a model run is available (all parameters), not the first. source.aggregate 'median' (with station 'latest'): latency of the station with the median latency among all current stations. Metric 'age' with source.kind 'newest_asset': age of the newest file in the newest daily item instead of the item's last update. Collections with one item per day are read by item date, not by last update. season.pause_months: months (UTC, 1–12) without rating, e.g. the winter break of phenology; such checks show 'winter break' and do not count towards the key figures. backfill: prefix, time and interval_min of the file names, for assessing after an incident which data came late or are missing (items with source.kind asset_name use their source). show_availability: true shows the dataset in the availability table of the page (real-time and forecast data: ground-based stations, radar, numerical weather prediction); availability is computed for all rated datasets. run_check (forecast models, age metric): the newest model run counts as complete when it has as many files at its last forecast horizon (last_horizon, per UTC run hour in last_horizon_by_hour) as there are parameters (files at horizon 0 of the run, or at the last horizon of the previous run); within complete_max_min after the reference time a run counts as still being published and the previous run is rated; an incomplete run makes an up-to-date dataset delayed. source.coverage: true also counts how many stations of the collection have a current *_now.csv (older than interval_min + warn_max_min = not current); shown as an extra line, does not change the status. availability_provisional_until (top level, YYYY-MM-DD): until this day (Europe/Zurich) the page marks the availability figures as provisional, e.g. after a gap in the history or a change in how datasets are measured; remove or leave in the past afterwards.",
+ "description": "Configuration of the OGD monitor, shared by scripts/ogd_monitor.py and src/OgdMonitor.jsx. One entry per monitored product. metric 'age': minutes since the collection's newest item was updated; metric 'latency': publication latency in minutes, i.e. time from the data's reference time (timestamp in the file name, or newest reference_timestamp in a *_now.csv) to its availability (asset creation on the STAC API, or for *_now.csv the asset's 'updated' time on the STAC API). ok_max_min: up to this counts as up to date; warn_max_min: up to this counts as delayed, beyond as down. For latency entries, a product also counts as down when its newest reference time is older than interval_min + warn_max_min (no new data). null thresholds = static, not monitored. realtime: counts towards OKR O3-KR1. The order of items is the display order (as in the documentation); sub: true marks a single station shown under its collection. doc: path of the documentation page (without locale); null = title without link. monitoring_pending: true shows 'monitoring to follow' instead of the history strip. source.complete_run: true measures latency until the last file of a model run is available (all parameters), not the first. source.aggregate 'median' (with station 'latest'): latency of the station with the median latency among all current stations. Metric 'age' with source.kind 'newest_asset': age of the newest file in the newest daily item instead of the item's last update. Collections with one item per day are read by item date, not by last update. season.pause_months: months (UTC, 1–12) without rating, e.g. the winter break of phenology; such checks show 'winter break' and do not count towards the key figures. backfill: prefix, time and interval_min of the file names, for assessing after an incident which data came late or are missing (items with source.kind asset_name use their source). show_availability: true shows the dataset in the availability table of the page (real-time and forecast data: ground-based stations, radar, numerical weather prediction); availability is computed for all rated datasets. run_check (forecast models, age metric): the newest model run counts as complete when it has as many files at its last forecast horizon (last_horizon, per UTC run hour in last_horizon_by_hour) as there are parameters (files at horizon 0 of the run, or at the last horizon of the previous run); within complete_max_min after the reference time a run counts as still being published and the previous run is rated; an incomplete run makes an up-to-date dataset delayed. source.coverage: true also counts how many stations of the collection have a current *_now.csv (older than interval_min + warn_max_min = not current); shown as an extra line, does not change the status. availability_provisional_until (top level, YYYY-MM-DD): until this day (Europe/Zurich) the page marks the availability figures as provisional, e.g. after a gap in the history or a change in how datasets are measured; remove or leave in the past afterwards. services (top level): the access paths whose service availability is measured, separate from the data availability of the items: kind 'catalog' = STAC API (collections and item search) together with its file host (hosts), kind 's3' = S3 gateway (url, any answer below HTTP 500) together with downloads from its hosts; a service is down if a probe fails or all downloads of a check on its hosts fail on the server side (timeout, HTTP 5xx). reference_url (top level): reached only when a service seems down; if it cannot be reached either, the monitor itself is offline and the services count as unknown. status_page and provider (per service): link to the operator's own status page, shown on the page and in outage issues where a failure points at that service (service table, «not downloadable from <host>», incidents of layer catalog or storage).",
  "stac_api": "https://data.geo.admin.ch/api/stac/v1",
+ "reference_url": "https://api.github.com/",
+ "services": [
+  {
+   "key": "svc-catalog",
+   "kind": "catalog",
+   "hosts": [
+    "data.geo.admin.ch"
+   ],
+   "name": {
+    "en": "Catalogue (STAC API, data.geo.admin.ch)",
+    "de": "Katalog (STAC API, data.geo.admin.ch)",
+    "fr": "Catalogue (API STAC, data.geo.admin.ch)",
+    "it": "Catalogo (API STAC, data.geo.admin.ch)"
+   },
+   "status_page": "https://docs.geo.admin.ch/page/status-page.html",
+   "provider": {
+    "en": "FSDI",
+    "de": "BGDI",
+    "fr": "IFDG",
+    "it": "IFDG"
+   }
+  },
+  {
+   "key": "svc-cscs-s3",
+   "kind": "s3",
+   "url": "https://rgw.cscs.ch/",
+   "hosts": [
+    "rgw.cscs.ch"
+   ],
+   "name": {
+    "en": "Download S3 CSCS (rgw.cscs.ch)",
+    "de": "Download S3 CSCS (rgw.cscs.ch)",
+    "fr": "Téléchargement S3 CSCS (rgw.cscs.ch)",
+    "it": "Download S3 CSCS (rgw.cscs.ch)"
+   },
+   "status_page": "https://status.cscs.ch/",
+   "provider": {
+    "en": "CSCS",
+    "de": "CSCS",
+    "fr": "CSCS",
+    "it": "CSCS"
+   }
+  }
+ ],
  "availability_provisional_until": "2027-01-18",
  "items": [
   {

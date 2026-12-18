@@ -4,8 +4,9 @@ Runs in .github/workflows/status.yml after the check (every 15 minutes).
 
 Rules (one issue per outage):
   - STAC API, longer than STAC_MIN minutes (label `stac-api-outage`):
-      - total: the check itself failed (the STAC API was not reachable, nothing was written), and the
-        last successful check (history.json) is older than STAC_MIN minutes
+      - total: the check itself failed (nothing was written: the monitor was offline or crashed; a STAC
+        API that is down is recorded as an incident of layer "catalog" since the service availability
+        is measured), and the last successful check (history.json) is older than STAC_MIN minutes
       - incident of layer "catalog" (nearly all datasets fail) that lasts longer than STAC_MIN minutes
   - Real-time datasets (config.json: "realtime": true), longer than REALTIME_MIN minutes
     (label `realtime-outage`): every other incident in which a real-time dataset is down
@@ -158,7 +159,28 @@ def title(o, realtime):
     return f"Real-time data outage from {when}: {shown}"
 
 
-def body(o, now, realtime, run_url=None):
+def status_pages(o, services):
+    """Status pages of the operators that fit an outage: [(provider, url)]. FSDI for the STAC API
+    (total, catalog); for an incident of layer storage, the services of its hosts (e.g. CSCS for
+    rgw.cscs.ch); else the services of the hosts in the failure details. FSDI if nothing fits."""
+    services = [s for s in (services or []) if s.get("status_page")]
+    by_host = {h: s for s in services for h in s.get("hosts", [])}
+    x = o.get("incident") or {}
+    if o["kind"] in ("total", "catalog") or x.get("layer") == "catalog":
+        picked = [s for s in services if s.get("kind") == "catalog"]
+    else:
+        hosts = x.get("hosts") or sorted({det.split(", ")[-1] for ds in o.get("datasets", [])
+                                          for det in ds.get("details", []) if ", " in det})
+        picked = [by_host[h] for h in hosts if h in by_host]
+    out = []
+    for s in picked:
+        item = ((s.get("provider") or {}).get("en", s["key"]), s["status_page"])
+        if item not in out:
+            out.append(item)
+    return out or [("FSDI", FSDI_STATUS)]
+
+
+def body(o, now, realtime, run_url=None, services=None):
     lines = []
     if o["kind"] == "total":
         lines += [
@@ -199,7 +221,8 @@ def body(o, now, realtime, run_url=None):
             reasons = sorted({r for d in x.get("datasets", []) for r in d.get("reasons", [])})
             if reasons:
                 lines.append(f"- **Reasons:** {', '.join(reasons)}")
-    lines += ["", f"Open Data Status: {PAGE} · FSDI operational status: {FSDI_STATUS}"]
+    pages = " · ".join(f"{p} operational status: {u}" for p, u in status_pages(o, services))
+    lines += ["", f"Open Data Status: {PAGE} · {pages}"]
     if run_url:
         lines.append(f"Workflow run: {run_url}")
     lines += ["", "_Opened automatically by the workflow Open Data Status and closed automatically when the "
@@ -254,7 +277,9 @@ def main():
     args = ap.parse_args()
     now = dt.datetime.now(dt.timezone.utc)
     outcome = os.environ.get("CHECK_OUTCOME", "success")
-    realtime = {c["key"]: c.get("name") for c in load(args.config, {}).get("items", []) if c.get("realtime")}
+    cfg = load(args.config, {})
+    realtime = {c["key"]: c.get("name") for c in cfg.get("items", []) if c.get("realtime")}
+    services = cfg.get("services", [])
     history = load(os.path.join(args.data, "history.json"), [])
     incidents = load(os.path.join(args.data, "incidents.json"), {}).get("incidents", []) if outcome == "success" else []
     found = outages(outcome, history, incidents, realtime, now)
@@ -270,14 +295,14 @@ def main():
                 print(f"create issue: {title(o, realtime)}" + ("" if o["ongoing"] else " (closed at once)"))
                 if gh:
                     gh.ensure_label(g)
-                    issue = gh.call("POST", "/issues", {"title": title(o, realtime), "body": body(o, now, realtime, run_url),
+                    issue = gh.call("POST", "/issues", {"title": title(o, realtime), "body": body(o, now, realtime, run_url, services),
                                                         "labels": [LABELS[g]]})
                     if not o["ongoing"]:
                         gh.call("POST", f"/issues/{issue['number']}/comments", {"body": resolved_text(o, now)})
                         gh.call("PATCH", f"/issues/{issue['number']}", {"state": "closed", "state_reason": "completed"})
             elif a[0] == "update":
                 issue, o = a[1], a[2]
-                new = body(o, now, realtime, run_url)
+                new = body(o, now, realtime, run_url, services)
                 print(f"update issue #{issue['number']}")
                 if gh and new != issue.get("body"):
                     gh.call("PATCH", f"/issues/{issue['number']}", {"title": title(o, realtime), "body": new})
@@ -286,7 +311,7 @@ def main():
                 print(f"close issue #{issue['number']}: {text}")
                 if gh:
                     if o is not None:  # final numbers (end, duration) in the issue text as well
-                        gh.call("PATCH", f"/issues/{issue['number']}", {"body": body(o, now, realtime, run_url)})
+                        gh.call("PATCH", f"/issues/{issue['number']}", {"body": body(o, now, realtime, run_url, services)})
                     gh.call("POST", f"/issues/{issue['number']}/comments", {"body": text})
                     gh.call("PATCH", f"/issues/{issue['number']}", {"state": "closed", "state_reason": "completed"})
         except Exception as err:  # one failing call must not stop the others

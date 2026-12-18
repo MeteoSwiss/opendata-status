@@ -42,6 +42,14 @@ Usually the item's last update. With `"source": {"kind": "newest_asset"}`: creat
 
 On every scheduled check, the newest file of each dataset is requested (first kilobyte, one retry) – on data.geo.admin.ch and, for model data, on the CSCS object storage (`rgw.cscs.ch`). If it fails, the dataset counts as down even if the catalogue looks fresh. The page uses this result for up to one hour; the browser itself only reads the catalogue.
 
+## Errors of the check
+
+An error of the STAC API or a file host (no answer, HTTP error, invalid JSON) makes the dataset down (reason `check_failed`). An error of the monitor itself (e.g. unexpected format) makes the check `unknown` (reason `monitor_error`): it says nothing about the data, so its time does not count.
+
+## Services
+
+Separately from the datasets, every check measures whether the catalogue (STAC API with data.geo.admin.ch) and the S3 object storage at CSCS are operational. Rules: [availability.md](availability.md#service-availability). Configured under `services` in `config.json`; the rows are stored with the keys `svc-*` in `history_items.json`.
+
 ## Special cases
 
 - **Placeholder items** without files (e.g. for next month) are skipped.
