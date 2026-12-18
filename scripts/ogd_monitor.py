@@ -687,6 +687,8 @@ def availability(cfg, history_items, incidents, now, days=30, cap_min=60, start=
             "downtime_min": round(mins["bad"]),
             "delayed_min": round(mins["warn"]),
             "unknown_h": round(mins["unknown"] / 60, 1),
+            # exact minutes, so that months can be added up to a year (availability_year)
+            "minutes": {k: round(mins[k], 2) for k in ("ok", "warn", "bad", "pause", "unknown")},
             "incidents": sum(1 for x in incidents
                              if start <= parse_iso(x["start"]) < now and any(d["key"] == c["key"] for d in x["datasets"])),
             **({"target_pct": target, "meets_target": pct >= target} if target is not None else {}),
@@ -696,6 +698,86 @@ def availability(cfg, history_items, incidents, now, days=30, cap_min=60, start=
 
 def month_start(t):
     return t.replace(day=1, hour=0, minute=0, second=0, microsecond=0)
+
+
+def month_minutes(a):
+    """Minutes up to date, delayed, down and unknown of a monthly availability entry. Archives
+    written before the minutes were recorded (2026-11, 2026-12) only hold rounded values; the
+    minutes are then derived from them (to about 6 minutes) and marked approximate."""
+    if "minutes" in a:
+        return a["minutes"], False
+    bad, warn = a["downtime_min"], a["delayed_min"]
+    return {"ok": max(0.0, a["observed_h"] * 60 - bad - warn), "warn": warn, "bad": bad}, True
+
+
+def availability_year(cfg, history_items, incidents, now, archive_dir=None, cap_min=60):
+    """Availability per rated dataset from 1 January of the current year (UTC) until now.
+
+    Months that are over come from the monthly archive (availability/YYYY-MM.json, so corrections
+    made with --rearchive count); a month not archived (yet) is computed from the history as long as
+    it still holds it; the current month always comes from the history. Months for which neither is
+    available are listed in months_missing. All time since the dataset's first check that is
+    neither observed nor paused counts as unknown (unknown_h), including such missing months and
+    periods before the history starts within a month."""
+    year = now.year
+    start_year = dt.datetime(year, 1, 1, tzinfo=UTC)
+    first_hist = min((parse_iso(r["checked"]) for r in history_items), default=None)
+    sums, since, approx, n_inc = {}, {}, set(), {}
+    months_missing = []
+    month = start_year
+    while month < now:
+        end = min(month_start(month + dt.timedelta(days=32)), now)
+        name = month.strftime("%Y-%m")
+        path = os.path.join(archive_dir, "availability", name + ".json") if archive_dir else None
+        per_key = None
+        doc = load(path) if end < now and path else None
+        if isinstance(doc, dict) and doc.get("datasets"):
+            per_key = {k: (*month_minutes(a), a.get("since"), a.get("incidents", 0))
+                       for k, a in doc["datasets"].items()}
+        elif first_hist and first_hist < end:
+            per_key = {k: (a["minutes"], False, a["since"], a["incidents"])
+                       for k, a in availability(cfg, history_items, incidents, end, cap_min=cap_min, start=month).items()}
+        if per_key is None:
+            if sums:  # months before monitoring started are not missing
+                months_missing.append(name)
+        for k, (mins, is_approx, first, inc) in (per_key or {}).items():
+            acc = sums.setdefault(k, {"ok": 0.0, "warn": 0.0, "bad": 0.0, "pause": 0.0})
+            for x in acc:
+                acc[x] += mins.get(x, 0.0)
+            if first and k not in since:
+                since[k] = first
+            n_inc[k] = n_inc.get(k, 0) + inc
+            if is_approx:
+                approx.add(k)
+        month = end
+    floor2 = lambda v: math.floor(v * 100) / 100
+    out = {}
+    for c in cfg["items"]:
+        k = c["key"]
+        mins = sums.get(k)
+        observed = mins and mins["ok"] + mins["warn"] + mins["bad"]
+        if c.get("ok_max_min") is None or not observed:
+            continue
+        pct = floor2(100 * mins["ok"] / observed)
+        target = c.get("availability_target_pct")
+        span = minutes(now, parse_iso(since[k])) if since.get(k) else observed + mins["pause"]
+        mins = {**mins, "unknown": max(0.0, span - observed - mins["pause"])}
+        out[k] = {
+            "year": year,
+            "since": since.get(k),
+            "observed_h": round(observed / 60, 1),
+            "available_pct": pct,
+            "available_incl_delayed_pct": floor2(100 * (mins["ok"] + mins["warn"]) / observed),
+            "downtime_min": round(mins["bad"]),
+            "delayed_min": round(mins["warn"]),
+            "unknown_h": round(mins["unknown"] / 60, 1),
+            "minutes": {x: round(v, 2) for x, v in mins.items()},
+            "incidents": n_inc.get(k, 0),
+            **({"months_missing": months_missing} if months_missing else {}),
+            **({"approximate": True} if k in approx else {}),
+            **({"target_pct": target, "meets_target": pct >= target} if target is not None else {}),
+        }
+    return out
 
 
 def archive_month(cfg, history, history_items, incidents, now, archive_dir, cap_min=60, month=None):
@@ -804,6 +886,8 @@ def api_status(cfg, rows, history, history_items, now, checked, avail=None):
         }
         if (avail or {}).get(c["key"]):
             item["availability_30d"] = avail[c["key"]]
+        if r.get("availability_year"):
+            item["availability_year"] = r["availability_year"]
         if r.get("model_run"):
             item["model_run"] = r["model_run"]
         if r.get("access"):
@@ -985,8 +1069,6 @@ def main():
     for row in rows:
         if row["key"] in avail:
             row["availability"] = avail[row["key"]]
-    dump("status.json", rows)
-    dump("api-status.json", api_status(cfg, rows, history, history_items, now, checked, avail))
     # the history covers more than 30 days (for the monthly archive); the public list stays at 30 days
     since = now - dt.timedelta(days=30)
     dump("incidents.json", {**incidents, "incidents": [x for x in incidents["incidents"]
@@ -1003,6 +1085,13 @@ def main():
                 print(f"archived again {written}")
             except ValueError as e:
                 print(f"warning: {e}", file=sys.stderr)
+    # after archiving, so that a month just archived (or archived again) is read from the archive
+    year = availability_year(cfg, history_items, incidents["incidents"], now, archive_dir=args.archive)
+    for row in rows:
+        if row["key"] in year:
+            row["availability_year"] = year[row["key"]]
+    dump("status.json", rows)
+    dump("api-status.json", api_status(cfg, rows, history, history_items, now, checked, avail))
     dump("history.json", history)
     dump("history_items.json", history_items, compact=True)
     print(f"{checked}: real-time up to date {counts['realtime_ok']}/{counts['realtime_total']}, "
