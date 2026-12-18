@@ -1,0 +1,67 @@
+# What is measured
+
+All monitored datasets are defined in [`config.json`](../config.json): collection, group A–E, metric, interval, thresholds, names in de/fr/it/en and documentation link. The same file drives the page and the scheduled check.
+
+## Rating
+
+Each dataset gets a value in minutes and two thresholds:
+
+| Value | Status |
+|:--|:--|
+| ≤ `ok_max_min` (target) | `ok` – up to date |
+| ≤ `warn_max_min` (limit, usually 3 × target) | `warn` – delayed |
+| > `warn_max_min`, or download failed | `bad` – down |
+
+The rating rules exist twice – in `scripts/ogd_monitor.py` and `src/rules.mjs` – and are kept in sync by shared test cases in `tests/cases.json`.
+
+## Metrics
+
+Per dataset one of two metrics (`metric`):
+
+### `age` – time since the newest data were published
+
+Usually the item's last update. With `"source": {"kind": "newest_asset"}`: creation time of the newest file (radar hail).
+
+**Forecast models** (ICON-CH1/-CH2, KENDA-CH1; `run_check`, scheduled check only):
+
+- A run counts as complete when its last forecast horizon (`last_horizon`, per UTC hour in `last_horizon_by_hour`, e.g. +45 h for ICON-CH1 03 UTC) has as many files as there are parameters.
+- Within `complete_max_min` after the reference time, the newest run counts as still being published and the previous run is rated (ICON-CH1 180 min, 03 UTC 210, ICON-CH2 300, KENDA 195; provisional values).
+- An incomplete run turns an up-to-date dataset into `warn` (reason `run_incomplete`).
+- `status.json` contains `run_ref`, `run_files`, `run_files_expected`, `run_complete`.
+
+### `latency` – time from reference time to availability
+
+- **Reference time**: from the file name (radar, local forecasts) or the newest `reference_timestamp` in a station's `*_now.csv` (single stations, pollen).
+- **Availability**: `created` / `updated` time of the file on the STAC API. HTTP `Last-Modified` is only a fallback, as some files are rewritten without new data.
+- `"complete_run": true` – latency until the *last* file of a model run is available.
+- `"aggregate": "median"` – latency of the median station among all current stations (pollen).
+- If no new data arrive (reference time older than interval + limit), the dataset counts as down.
+
+## Download test
+
+On every scheduled check, the newest file of each dataset is requested (first kilobyte, one retry) – on data.geo.admin.ch and, for model data, on the CSCS object storage (`rgw.cscs.ch`). If it fails, the dataset counts as down even if the catalogue looks fresh. The page uses this result for up to one hour; the browser itself only reads the catalogue.
+
+## Special cases
+
+- **Placeholder items** without files (e.g. for next month) are skipped.
+- **Daily collections** (`YYYYMMDD-ch`) are read by item date, not last update: an empty item for the next day appears early in the morning, and items from about a week ago are touched again.
+
+## Options per dataset
+
+| Option | Effect |
+|:--|:--|
+| `"realtime": true` | Marked «real-time»; counted separately (`realtime_ok`, `realtime_total`) |
+| `"show_availability": true` | Shown in the availability table |
+| `"source": {"coverage": true}` | Extra line «x of y stations up to date»; does not change the status |
+| `"season": {"pause_months": [12, 1, 2]}` | Not rated in these months (UTC), shown as «paused»; afterwards the interval runs from the end of the break |
+| `"monitoring_pending": true` | «Monitoring to follow» instead of the history strip |
+| `"availability_target_pct"` | Adds `target_pct` and `meets_target` (targets planned for Q1 2027) |
+
+Paused datasets are still measured and shown in grey, but do not count towards group status or availability.
+
+## Manual corrections
+
+| File | Purpose |
+|:--|:--|
+| [`corrections.json`](../corrections.json) | Fixes history entries that were measured wrongly. Status `unknown` excludes a check from availability, incidents and key figures (e.g. start-up checks of radar hail on 10 Nov 2026). Entries older than 35 days can be removed. |
+| [`incident-notes.json`](../incident-notes.json) | Hand-written notes per incident and dataset (e.g. known cause), per language. Shown under the incident. Keyed by incident id (`#incident-<id>`) and dataset key; removable after 30 days. |
