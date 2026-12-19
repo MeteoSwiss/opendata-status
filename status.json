@@ -1,0 +1,1335 @@
+[
+ {
+  "key": "smn",
+  "collection": "ch.meteoschweiz.ogd-smn",
+  "group": "A",
+  "metric": "age",
+  "updated": "2026-12-19T21:19:42Z",
+  "ref_time": null,
+  "available": null,
+  "value_min": 3.5,
+  "status": "ok",
+  "checked": "2026-12-19T21:23:15Z",
+  "access": {
+   "ok": true,
+   "host": "data.geo.admin.ch",
+   "http_status": 206
+  },
+  "availability": {
+   "days": 30,
+   "since": "2026-11-19T21:38:19Z",
+   "observed_h": 411.0,
+   "available_pct": 98.59,
+   "available_incl_delayed_pct": 99.01,
+   "downtime_min": 244,
+   "delayed_min": 102,
+   "unknown_h": 308.8,
+   "minutes": {
+    "ok": 24311.7,
+    "warn": 102.0,
+    "bad": 244.1,
+    "pause": 0.0,
+    "unknown": 18526.9
+   },
+   "incidents": 2
+  },
+  "availability_year": {
+   "year": 2026,
+   "since": "2026-11-10T10:50:09Z",
+   "observed_h": 631.7,
+   "available_pct": 98.5,
+   "available_incl_delayed_pct": 98.87,
+   "downtime_min": 428,
+   "delayed_min": 139,
+   "unknown_h": 314.9,
+   "minutes": {
+    "ok": 37334.9,
+    "warn": 139.0,
+    "bad": 428.0,
+    "pause": 0.0,
+    "unknown": 18891.2
+   },
+   "incidents": 3,
+   "approximate": true
+  }
+ },
+ {
+  "key": "smn-klo",
+  "collection": "ch.meteoschweiz.ogd-smn",
+  "group": "A",
+  "metric": "latency",
+  "updated": null,
+  "ref_time": "2026-12-19T21:10:00Z",
+  "available": "2026-12-19T21:19:24Z",
+  "value_min": 9.4,
+  "status": "ok",
+  "checked": "2026-12-19T21:23:15Z",
+  "access": {
+   "ok": true,
+   "host": "data.geo.admin.ch",
+   "http_status": 200
+  },
+  "availability": {
+   "days": 30,
+   "since": "2026-11-19T21:38:19Z",
+   "observed_h": 411.0,
+   "available_pct": 98.44,
+   "available_incl_delayed_pct": 98.91,
+   "downtime_min": 267,
+   "delayed_min": 116,
+   "unknown_h": 308.8,
+   "minutes": {
+    "ok": 24275.2,
+    "warn": 115.7,
+    "bad": 266.9,
+    "pause": 0.0,
+    "unknown": 18526.9
+   },
+   "incidents": 3
+  },
+  "availability_year": {
+   "year": 2026,
+   "since": "2026-11-10T16:01:34Z",
+   "observed_h": 628.7,
+   "available_pct": 98.49,
+   "available_incl_delayed_pct": 98.8,
+   "downtime_min": 451,
+   "delayed_min": 116,
+   "unknown_h": 312.7,
+   "minutes": {
+    "ok": 37154.9,
+    "warn": 116.0,
+    "bad": 451.0,
+    "pause": 0.0,
+    "unknown": 18759.8
+   },
+   "incidents": 4,
+   "approximate": true
+  }
+ },
+ {
+  "key": "smn-precip",
+  "collection": "ch.meteoschweiz.ogd-smn-precip",
+  "group": "A",
+  "metric": "age",
+  "updated": "2026-12-19T21:18:50Z",
+  "ref_time": null,
+  "available": null,
+  "value_min": 4.4,
+  "status": "ok",
+  "checked": "2026-12-19T21:23:15Z",
+  "access": {
+   "ok": true,
+   "host": "data.geo.admin.ch",
+   "http_status": 206
+  },
+  "availability": {
+   "days": 30,
+   "since": "2026-11-19T21:38:19Z",
+   "observed_h": 411.0,
+   "available_pct": 98.59,
+   "available_incl_delayed_pct": 99.01,
+   "downtime_min": 244,
+   "delayed_min": 102,
+   "unknown_h": 308.8,
+   "minutes": {
+    "ok": 24311.7,
+    "warn": 102.0,
+    "bad": 244.1,
+    "pause": 0.0,
+    "unknown": 18526.9
+   },
+   "incidents": 2
+  },
+  "availability_year": {
+   "year": 2026,
+   "since": "2026-11-10T10:50:09Z",
+   "observed_h": 631.7,
+   "available_pct": 98.5,
+   "available_incl_delayed_pct": 98.87,
+   "downtime_min": 428,
+   "delayed_min": 139,
+   "unknown_h": 314.9,
+   "minutes": {
+    "ok": 37334.9,
+    "warn": 139.0,
+    "bad": 428.0,
+    "pause": 0.0,
+    "unknown": 18891.2
+   },
+   "incidents": 3,
+   "approximate": true
+  }
+ },
+ {
+  "key": "smn-precip-win",
+  "collection": "ch.meteoschweiz.ogd-smn-precip",
+  "group": "A",
+  "metric": "latency",
+  "updated": null,
+  "ref_time": "2026-12-19T21:00:00Z",
+  "available": "2026-12-19T21:18:49Z",
+  "value_min": 18.8,
+  "status": "ok",
+  "checked": "2026-12-19T21:23:15Z",
+  "access": {
+   "ok": true,
+   "host": "data.geo.admin.ch",
+   "http_status": 200
+  },
+  "availability": {
+   "days": 30,
+   "since": "2026-11-19T21:38:19Z",
+   "observed_h": 411.0,
+   "available_pct": 97.38,
+   "available_incl_delayed_pct": 98.91,
+   "downtime_min": 267,
+   "delayed_min": 378,
+   "unknown_h": 308.8,
+   "minutes": {
+    "ok": 24012.6,
+    "warn": 378.3,
+    "bad": 266.9,
+    "pause": 0.0,
+    "unknown": 18526.9
+   },
+   "incidents": 3
+  },
+  "availability_year": {
+   "year": 2026,
+   "since": "2026-11-10T16:01:34Z",
+   "observed_h": 628.7,
+   "available_pct": 97.08,
+   "available_incl_delayed_pct": 98.8,
+   "downtime_min": 451,
+   "delayed_min": 647,
+   "unknown_h": 312.7,
+   "minutes": {
+    "ok": 36623.7,
+    "warn": 647.2,
+    "bad": 451.0,
+    "pause": 0.0,
+    "unknown": 18759.8
+   },
+   "incidents": 4,
+   "approximate": true
+  }
+ },
+ {
+  "key": "smn-tower",
+  "collection": "ch.meteoschweiz.ogd-smn-tower",
+  "group": "A",
+  "metric": "age",
+  "updated": "2026-12-19T21:18:51Z",
+  "ref_time": null,
+  "available": null,
+  "value_min": 4.4,
+  "status": "ok",
+  "checked": "2026-12-19T21:23:15Z",
+  "access": {
+   "ok": true,
+   "host": "data.geo.admin.ch",
+   "http_status": 206
+  },
+  "availability": {
+   "days": 30,
+   "since": "2026-11-19T21:38:19Z",
+   "observed_h": 411.0,
+   "available_pct": 98.54,
+   "available_incl_delayed_pct": 98.95,
+   "downtime_min": 258,
+   "delayed_min": 102,
+   "unknown_h": 308.8,
+   "minutes": {
+    "ok": 24297.9,
+    "warn": 102.0,
+    "bad": 257.9,
+    "pause": 0.0,
+    "unknown": 18526.9
+   },
+   "incidents": 3
+  },
+  "availability_year": {
+   "year": 2026,
+   "since": "2026-11-10T10:50:09Z",
+   "observed_h": 631.7,
+   "available_pct": 98.46,
+   "available_incl_delayed_pct": 98.83,
+   "downtime_min": 442,
+   "delayed_min": 139,
+   "unknown_h": 314.9,
+   "minutes": {
+    "ok": 37321.1,
+    "warn": 139.0,
+    "bad": 441.8,
+    "pause": 0.0,
+    "unknown": 18891.2
+   },
+   "incidents": 4,
+   "approximate": true
+  }
+ },
+ {
+  "key": "nime",
+  "collection": "ch.meteoschweiz.ogd-nime",
+  "group": "A",
+  "metric": "age",
+  "updated": "2026-12-19T02:53:20Z",
+  "ref_time": null,
+  "available": null,
+  "value_min": 1109.9,
+  "status": "ok",
+  "checked": "2026-12-19T21:23:15Z",
+  "access": {
+   "ok": true,
+   "host": "data.geo.admin.ch",
+   "http_status": 206
+  },
+  "availability": {
+   "days": 30,
+   "since": "2026-11-19T21:38:19Z",
+   "observed_h": 411.0,
+   "available_pct": 100.0,
+   "available_incl_delayed_pct": 100.0,
+   "downtime_min": 0,
+   "delayed_min": 0,
+   "unknown_h": 308.8,
+   "minutes": {
+    "ok": 24657.8,
+    "warn": 0.0,
+    "bad": 0.0,
+    "pause": 0.0,
+    "unknown": 18526.9
+   },
+   "incidents": 0
+  },
+  "availability_year": {
+   "year": 2026,
+   "since": "2026-11-10T10:50:09Z",
+   "observed_h": 631.7,
+   "available_pct": 100.0,
+   "available_incl_delayed_pct": 100.0,
+   "downtime_min": 0,
+   "delayed_min": 0,
+   "unknown_h": 314.9,
+   "minutes": {
+    "ok": 37901.9,
+    "warn": 0.0,
+    "bad": 0.0,
+    "pause": 0.0,
+    "unknown": 18891.2
+   },
+   "incidents": 0,
+   "approximate": true
+  }
+ },
+ {
+  "key": "tot",
+  "collection": "ch.meteoschweiz.ogd-tot",
+  "group": "A",
+  "metric": "age",
+  "updated": "2026-06-30T04:01:17Z",
+  "ref_time": null,
+  "available": null,
+  "value_min": 248722.0,
+  "status": "ok",
+  "checked": "2026-12-19T21:23:15Z",
+  "access": {
+   "ok": true,
+   "host": "data.geo.admin.ch",
+   "http_status": 206
+  },
+  "availability": {
+   "days": 30,
+   "since": "2026-11-19T21:38:19Z",
+   "observed_h": 411.0,
+   "available_pct": 100.0,
+   "available_incl_delayed_pct": 100.0,
+   "downtime_min": 0,
+   "delayed_min": 0,
+   "unknown_h": 308.8,
+   "minutes": {
+    "ok": 24657.8,
+    "warn": 0.0,
+    "bad": 0.0,
+    "pause": 0.0,
+    "unknown": 18526.9
+   },
+   "incidents": 0
+  },
+  "availability_year": {
+   "year": 2026,
+   "since": "2026-11-10T10:50:09Z",
+   "observed_h": 631.7,
+   "available_pct": 100.0,
+   "available_incl_delayed_pct": 100.0,
+   "downtime_min": 0,
+   "delayed_min": 0,
+   "unknown_h": 314.9,
+   "minutes": {
+    "ok": 37901.9,
+    "warn": 0.0,
+    "bad": 0.0,
+    "pause": 0.0,
+    "unknown": 18891.2
+   },
+   "incidents": 0,
+   "approximate": true
+  }
+ },
+ {
+  "key": "pollen",
+  "collection": "ch.meteoschweiz.ogd-pollen",
+  "group": "A",
+  "metric": "latency",
+  "updated": null,
+  "ref_time": "2026-12-19T21:00:00Z",
+  "available": "2026-12-19T21:17:15Z",
+  "value_min": 17.3,
+  "status": "ok",
+  "checked": "2026-12-19T21:23:15Z",
+  "stations_total": 15,
+  "stations_ok": 15,
+  "stations_stale": [],
+  "access": {
+   "ok": true,
+   "host": "data.geo.admin.ch",
+   "http_status": 200
+  },
+  "availability": {
+   "days": 30,
+   "since": "2026-11-19T21:38:19Z",
+   "observed_h": 411.0,
+   "available_pct": 99.36,
+   "available_incl_delayed_pct": 99.74,
+   "downtime_min": 62,
+   "delayed_min": 94,
+   "unknown_h": 308.8,
+   "minutes": {
+    "ok": 24501.2,
+    "warn": 94.2,
+    "bad": 62.4,
+    "pause": 0.0,
+    "unknown": 18526.9
+   },
+   "incidents": 3
+  },
+  "availability_year": {
+   "year": 2026,
+   "since": "2026-11-10T16:01:34Z",
+   "observed_h": 628.7,
+   "available_pct": 99.4,
+   "available_incl_delayed_pct": 99.65,
+   "downtime_min": 129,
+   "delayed_min": 94,
+   "unknown_h": 312.7,
+   "minutes": {
+    "ok": 37498.9,
+    "warn": 94.0,
+    "bad": 129.0,
+    "pause": 0.0,
+    "unknown": 18759.8
+   },
+   "incidents": 4,
+   "approximate": true
+  }
+ },
+ {
+  "key": "obs",
+  "collection": "ch.meteoschweiz.ogd-obs",
+  "group": "A",
+  "metric": "age",
+  "updated": "2026-12-19T02:53:20Z",
+  "ref_time": null,
+  "available": null,
+  "value_min": 1109.9,
+  "status": "ok",
+  "checked": "2026-12-19T21:23:15Z",
+  "access": {
+   "ok": true,
+   "host": "data.geo.admin.ch",
+   "http_status": 206
+  },
+  "availability": {
+   "days": 30,
+   "since": "2026-11-19T21:38:19Z",
+   "observed_h": 411.0,
+   "available_pct": 100.0,
+   "available_incl_delayed_pct": 100.0,
+   "downtime_min": 0,
+   "delayed_min": 0,
+   "unknown_h": 308.8,
+   "minutes": {
+    "ok": 24657.8,
+    "warn": 0.0,
+    "bad": 0.0,
+    "pause": 0.0,
+    "unknown": 18526.9
+   },
+   "incidents": 0
+  },
+  "availability_year": {
+   "year": 2026,
+   "since": "2026-11-10T10:50:09Z",
+   "observed_h": 631.7,
+   "available_pct": 100.0,
+   "available_incl_delayed_pct": 100.0,
+   "downtime_min": 0,
+   "delayed_min": 0,
+   "unknown_h": 314.9,
+   "minutes": {
+    "ok": 37901.9,
+    "warn": 0.0,
+    "bad": 0.0,
+    "pause": 0.0,
+    "unknown": 18891.2
+   },
+   "incidents": 0,
+   "approximate": true
+  }
+ },
+ {
+  "key": "phenology",
+  "collection": "ch.meteoschweiz.ogd-phenology",
+  "group": "A",
+  "metric": "age",
+  "updated": "2026-12-15T04:59:05Z",
+  "ref_time": null,
+  "available": null,
+  "value_min": 6744.2,
+  "status": "pause",
+  "checked": "2026-12-19T21:23:15Z",
+  "access": {
+   "ok": true,
+   "host": "data.geo.admin.ch",
+   "http_status": 206
+  },
+  "availability": {
+   "days": 30,
+   "since": "2026-11-19T21:38:19Z",
+   "observed_h": 267.3,
+   "available_pct": 100.0,
+   "available_incl_delayed_pct": 100.0,
+   "downtime_min": 0,
+   "delayed_min": 0,
+   "unknown_h": 308.8,
+   "minutes": {
+    "ok": 16035.9,
+    "warn": 0.0,
+    "bad": 0.0,
+    "pause": 8621.9,
+    "unknown": 18526.9
+   },
+   "incidents": 0
+  },
+  "availability_year": {
+   "year": 2026,
+   "since": "2026-11-10T10:50:09Z",
+   "observed_h": 488.0,
+   "available_pct": 100.0,
+   "available_incl_delayed_pct": 100.0,
+   "downtime_min": 0,
+   "delayed_min": 0,
+   "unknown_h": 458.6,
+   "minutes": {
+    "ok": 29280.0,
+    "warn": 0.0,
+    "bad": 0.0,
+    "pause": 0.0,
+    "unknown": 27513.1
+   },
+   "incidents": 0,
+   "approximate": true
+  }
+ },
+ {
+  "key": "nbcn",
+  "collection": "ch.meteoschweiz.ogd-nbcn",
+  "group": "C",
+  "metric": "age",
+  "updated": "2026-12-19T02:52:00Z",
+  "ref_time": null,
+  "available": null,
+  "value_min": 1111.2,
+  "status": "ok",
+  "checked": "2026-12-19T21:23:15Z",
+  "access": {
+   "ok": true,
+   "host": "data.geo.admin.ch",
+   "http_status": 206
+  },
+  "availability": {
+   "days": 30,
+   "since": "2026-11-19T21:38:19Z",
+   "observed_h": 411.0,
+   "available_pct": 100.0,
+   "available_incl_delayed_pct": 100.0,
+   "downtime_min": 0,
+   "delayed_min": 0,
+   "unknown_h": 308.8,
+   "minutes": {
+    "ok": 24657.8,
+    "warn": 0.0,
+    "bad": 0.0,
+    "pause": 0.0,
+    "unknown": 18526.9
+   },
+   "incidents": 0
+  },
+  "availability_year": {
+   "year": 2026,
+   "since": "2026-11-10T10:50:09Z",
+   "observed_h": 631.7,
+   "available_pct": 100.0,
+   "available_incl_delayed_pct": 100.0,
+   "downtime_min": 0,
+   "delayed_min": 0,
+   "unknown_h": 314.9,
+   "minutes": {
+    "ok": 37901.9,
+    "warn": 0.0,
+    "bad": 0.0,
+    "pause": 0.0,
+    "unknown": 18891.2
+   },
+   "incidents": 0,
+   "approximate": true
+  }
+ },
+ {
+  "key": "nbcn-precip",
+  "collection": "ch.meteoschweiz.ogd-nbcn-precip",
+  "group": "C",
+  "metric": "age",
+  "updated": "2026-12-15T04:55:47Z",
+  "ref_time": null,
+  "available": null,
+  "value_min": 6747.5,
+  "status": "ok",
+  "checked": "2026-12-19T21:23:15Z",
+  "access": {
+   "ok": true,
+   "host": "data.geo.admin.ch",
+   "http_status": 206
+  },
+  "availability": {
+   "days": 30,
+   "since": "2026-11-19T21:38:19Z",
+   "observed_h": 411.0,
+   "available_pct": 100.0,
+   "available_incl_delayed_pct": 100.0,
+   "downtime_min": 0,
+   "delayed_min": 0,
+   "unknown_h": 308.8,
+   "minutes": {
+    "ok": 24657.8,
+    "warn": 0.0,
+    "bad": 0.0,
+    "pause": 0.0,
+    "unknown": 18526.9
+   },
+   "incidents": 0
+  },
+  "availability_year": {
+   "year": 2026,
+   "since": "2026-11-10T10:50:09Z",
+   "observed_h": 631.7,
+   "available_pct": 100.0,
+   "available_incl_delayed_pct": 100.0,
+   "downtime_min": 0,
+   "delayed_min": 0,
+   "unknown_h": 314.9,
+   "minutes": {
+    "ok": 37901.9,
+    "warn": 0.0,
+    "bad": 0.0,
+    "pause": 0.0,
+    "unknown": 18891.2
+   },
+   "incidents": 0,
+   "approximate": true
+  }
+ },
+ {
+  "key": "surface-derived-grid",
+  "collection": "ch.meteoschweiz.ogd-surface-derived-grid",
+  "group": "C",
+  "metric": "age",
+  "updated": "2026-12-19T12:17:51Z",
+  "ref_time": null,
+  "available": null,
+  "value_min": 545.4,
+  "status": "ok",
+  "checked": "2026-12-19T21:23:15Z",
+  "access": {
+   "ok": true,
+   "host": "data.geo.admin.ch",
+   "http_status": 206
+  },
+  "availability": {
+   "days": 30,
+   "since": "2026-11-19T21:38:19Z",
+   "observed_h": 411.0,
+   "available_pct": 99.45,
+   "available_incl_delayed_pct": 100.0,
+   "downtime_min": 0,
+   "delayed_min": 134,
+   "unknown_h": 308.8,
+   "minutes": {
+    "ok": 24523.8,
+    "warn": 134.0,
+    "bad": 0.0,
+    "pause": 0.0,
+    "unknown": 18526.9
+   },
+   "incidents": 1
+  },
+  "availability_year": {
+   "year": 2026,
+   "since": "2026-11-10T10:50:09Z",
+   "observed_h": 631.7,
+   "available_pct": 99.64,
+   "available_incl_delayed_pct": 100.0,
+   "downtime_min": 0,
+   "delayed_min": 134,
+   "unknown_h": 314.9,
+   "minutes": {
+    "ok": 37767.9,
+    "warn": 134.0,
+    "bad": 0.0,
+    "pause": 0.0,
+    "unknown": 18891.2
+   },
+   "incidents": 1,
+   "approximate": true
+  }
+ },
+ {
+  "key": "satellite-derived-grid",
+  "collection": "ch.meteoschweiz.ogd-satellite-derived-grid",
+  "group": "C",
+  "metric": "age",
+  "updated": "2026-12-19T12:17:40Z",
+  "ref_time": null,
+  "available": null,
+  "value_min": 545.6,
+  "status": "ok",
+  "checked": "2026-12-19T21:23:15Z",
+  "access": {
+   "ok": true,
+   "host": "data.geo.admin.ch",
+   "http_status": 206
+  },
+  "availability": {
+   "days": 30,
+   "since": "2026-11-19T21:38:19Z",
+   "observed_h": 411.0,
+   "available_pct": 94.67,
+   "available_incl_delayed_pct": 100.0,
+   "downtime_min": 0,
+   "delayed_min": 1313,
+   "unknown_h": 308.8,
+   "minutes": {
+    "ok": 23344.7,
+    "warn": 1313.1,
+    "bad": 0.0,
+    "pause": 0.0,
+    "unknown": 18526.9
+   },
+   "incidents": 1
+  },
+  "availability_year": {
+   "year": 2026,
+   "since": "2026-11-10T10:50:09Z",
+   "observed_h": 631.7,
+   "available_pct": 96.53,
+   "available_incl_delayed_pct": 100.0,
+   "downtime_min": 0,
+   "delayed_min": 1313,
+   "unknown_h": 314.9,
+   "minutes": {
+    "ok": 36588.8,
+    "warn": 1313.1,
+    "bad": 0.0,
+    "pause": 0.0,
+    "unknown": 18891.2
+   },
+   "incidents": 1,
+   "approximate": true
+  }
+ },
+ {
+  "key": "radar-derived-grid",
+  "collection": "ch.meteoschweiz.ogd-radar-derived-grid",
+  "group": "C",
+  "metric": "age",
+  "updated": "2026-10-26T16:12:55Z",
+  "ref_time": null,
+  "available": null,
+  "value_min": 78070.3,
+  "status": "pause",
+  "checked": "2026-12-19T21:23:15Z",
+  "access": {
+   "ok": true,
+   "host": "data.geo.admin.ch",
+   "http_status": 206
+  },
+  "availability_year": {
+   "year": 2026,
+   "since": "2026-11-10T10:50:09Z",
+   "observed_h": 488.0,
+   "available_pct": 98.41,
+   "available_incl_delayed_pct": 100.0,
+   "downtime_min": 0,
+   "delayed_min": 464,
+   "unknown_h": 458.6,
+   "minutes": {
+    "ok": 28816.0,
+    "warn": 464.0,
+    "bad": 0.0,
+    "pause": 0.0,
+    "unknown": 27513.1
+   },
+   "incidents": 1,
+   "approximate": true
+  }
+ },
+ {
+  "key": "climate-normals-grid",
+  "collection": "ch.meteoschweiz.ogd-climate-normals-grid",
+  "group": "C",
+  "metric": "age",
+  "updated": "2026-06-30T04:00:34Z",
+  "ref_time": null,
+  "available": null,
+  "value_min": null,
+  "status": "static",
+  "checked": "2026-12-19T21:23:15Z"
+ },
+ {
+  "key": "climate-scenarios-ch2025",
+  "collection": "ch.meteoschweiz.ogd-climate-scenarios-ch2025",
+  "group": "C",
+  "metric": "age",
+  "updated": "2025-10-30T15:55:15Z",
+  "ref_time": null,
+  "available": null,
+  "value_min": null,
+  "status": "static",
+  "checked": "2026-12-19T21:23:15Z"
+ },
+ {
+  "key": "climate-scenarios-ch2025-grid",
+  "collection": "ch.meteoschweiz.ogd-climate-scenarios-ch2025-grid",
+  "group": "C",
+  "metric": "age",
+  "updated": "2026-06-30T04:00:36Z",
+  "ref_time": null,
+  "available": null,
+  "value_min": null,
+  "status": "static",
+  "checked": "2026-12-19T21:23:15Z"
+ },
+ {
+  "key": "radar-rzc",
+  "collection": "ch.meteoschweiz.ogd-radar-precip",
+  "group": "D",
+  "metric": "latency",
+  "updated": null,
+  "ref_time": "2026-12-19T21:20:00Z",
+  "available": "2026-12-19T21:21:08Z",
+  "value_min": 1.1,
+  "status": "ok",
+  "checked": "2026-12-19T21:23:15Z",
+  "access": {
+   "ok": true,
+   "host": "data.geo.admin.ch",
+   "http_status": 206
+  },
+  "availability": {
+   "days": 30,
+   "since": "2026-11-19T21:38:19Z",
+   "observed_h": 411.0,
+   "available_pct": 99.73,
+   "available_incl_delayed_pct": 99.86,
+   "downtime_min": 32,
+   "delayed_min": 34,
+   "unknown_h": 308.8,
+   "minutes": {
+    "ok": 24592.0,
+    "warn": 33.6,
+    "bad": 32.2,
+    "pause": 0.0,
+    "unknown": 18526.9
+   },
+   "incidents": 1
+  },
+  "availability_year": {
+   "year": 2026,
+   "since": "2026-11-10T16:01:34Z",
+   "observed_h": 628.7,
+   "available_pct": 99.72,
+   "available_incl_delayed_pct": 99.81,
+   "downtime_min": 68,
+   "delayed_min": 34,
+   "unknown_h": 312.7,
+   "minutes": {
+    "ok": 37619.9,
+    "warn": 33.8,
+    "bad": 68.2,
+    "pause": 0.0,
+    "unknown": 18759.8
+   },
+   "incidents": 2,
+   "approximate": true
+  }
+ },
+ {
+  "key": "radar-tzc",
+  "collection": "ch.meteoschweiz.ogd-radar-precip",
+  "group": "D",
+  "metric": "latency",
+  "updated": null,
+  "ref_time": "2026-12-19T21:20:00Z",
+  "available": "2026-12-19T21:21:08Z",
+  "value_min": 1.1,
+  "status": "ok",
+  "checked": "2026-12-19T21:23:15Z",
+  "access": {
+   "ok": true,
+   "host": "data.geo.admin.ch",
+   "http_status": 206
+  },
+  "availability": {
+   "days": 30,
+   "since": "2026-12-18T20:23:39Z",
+   "observed_h": 25.0,
+   "available_pct": 100.0,
+   "available_incl_delayed_pct": 100.0,
+   "downtime_min": 0,
+   "delayed_min": 0,
+   "unknown_h": 0.0,
+   "minutes": {
+    "ok": 1499.9,
+    "warn": 0.0,
+    "bad": 0.0,
+    "pause": 0.0,
+    "unknown": 0.0
+   },
+   "incidents": 0
+  },
+  "availability_year": {
+   "year": 2026,
+   "since": "2026-12-18T20:23:39Z",
+   "observed_h": 25.0,
+   "available_pct": 100.0,
+   "available_incl_delayed_pct": 100.0,
+   "downtime_min": 0,
+   "delayed_min": 0,
+   "unknown_h": 0.0,
+   "minutes": {
+    "ok": 1499.9,
+    "warn": 0.0,
+    "bad": 0.0,
+    "pause": 0.0,
+    "unknown": 0.0
+   },
+   "incidents": 0
+  }
+ },
+ {
+  "key": "radar-cpc",
+  "collection": "ch.meteoschweiz.ogd-radar-precip",
+  "group": "D",
+  "metric": "latency",
+  "updated": null,
+  "ref_time": "2026-12-19T21:15:00Z",
+  "available": "2026-12-19T21:21:08Z",
+  "value_min": 6.1,
+  "status": "ok",
+  "checked": "2026-12-19T21:23:15Z",
+  "access": {
+   "ok": true,
+   "host": "data.geo.admin.ch",
+   "http_status": 206
+  },
+  "availability": {
+   "days": 30,
+   "since": "2026-11-19T21:38:19Z",
+   "observed_h": 411.0,
+   "available_pct": 99.9,
+   "available_incl_delayed_pct": 99.9,
+   "downtime_min": 24,
+   "delayed_min": 0,
+   "unknown_h": 308.8,
+   "minutes": {
+    "ok": 24633.6,
+    "warn": 0.0,
+    "bad": 24.2,
+    "pause": 0.0,
+    "unknown": 18526.9
+   },
+   "incidents": 1
+  },
+  "availability_year": {
+   "year": 2026,
+   "since": "2026-11-10T16:01:34Z",
+   "observed_h": 628.7,
+   "available_pct": 99.77,
+   "available_incl_delayed_pct": 99.84,
+   "downtime_min": 60,
+   "delayed_min": 24,
+   "unknown_h": 312.7,
+   "minutes": {
+    "ok": 37637.7,
+    "warn": 24.0,
+    "bad": 60.2,
+    "pause": 0.0,
+    "unknown": 18759.8
+   },
+   "incidents": 3,
+   "approximate": true
+  }
+ },
+ {
+  "key": "radar-hail",
+  "collection": "ch.meteoschweiz.ogd-radar-hail",
+  "group": "D",
+  "metric": "latency",
+  "updated": null,
+  "ref_time": "2026-12-19T21:20:00Z",
+  "available": "2026-12-19T21:21:31Z",
+  "value_min": 1.5,
+  "status": "ok",
+  "checked": "2026-12-19T21:23:15Z",
+  "access": {
+   "ok": true,
+   "host": "data.geo.admin.ch",
+   "http_status": 206
+  },
+  "availability": {
+   "days": 30,
+   "since": "2026-11-19T21:38:19Z",
+   "observed_h": 411.0,
+   "available_pct": 99.72,
+   "available_incl_delayed_pct": 100.0,
+   "downtime_min": 0,
+   "delayed_min": 69,
+   "unknown_h": 308.8,
+   "minutes": {
+    "ok": 24589.2,
+    "warn": 68.6,
+    "bad": 0.0,
+    "pause": 0.0,
+    "unknown": 18526.9
+   },
+   "incidents": 0
+  },
+  "availability_year": {
+   "year": 2026,
+   "since": "2026-11-10T15:05:43Z",
+   "observed_h": 629.7,
+   "available_pct": 99.66,
+   "available_incl_delayed_pct": 100.0,
+   "downtime_min": 0,
+   "delayed_min": 125,
+   "unknown_h": 312.6,
+   "minutes": {
+    "ok": 37656.7,
+    "warn": 125.2,
+    "bad": 0.0,
+    "pause": 0.0,
+    "unknown": 18755.6
+   },
+   "incidents": 1,
+   "approximate": true
+  }
+ },
+ {
+  "key": "radar-hail-mzc",
+  "collection": "ch.meteoschweiz.ogd-radar-hail",
+  "group": "D",
+  "metric": "latency",
+  "updated": null,
+  "ref_time": "2026-12-19T21:20:00Z",
+  "available": "2026-12-19T21:21:30Z",
+  "value_min": 1.5,
+  "status": "ok",
+  "checked": "2026-12-19T21:23:15Z",
+  "access": {
+   "ok": true,
+   "host": "data.geo.admin.ch",
+   "http_status": 206
+  },
+  "availability": {
+   "days": 30,
+   "since": "2026-12-18T20:23:39Z",
+   "observed_h": 25.0,
+   "available_pct": 100.0,
+   "available_incl_delayed_pct": 100.0,
+   "downtime_min": 0,
+   "delayed_min": 0,
+   "unknown_h": 0.0,
+   "minutes": {
+    "ok": 1499.9,
+    "warn": 0.0,
+    "bad": 0.0,
+    "pause": 0.0,
+    "unknown": 0.0
+   },
+   "incidents": 0
+  },
+  "availability_year": {
+   "year": 2026,
+   "since": "2026-12-18T20:23:39Z",
+   "observed_h": 25.0,
+   "available_pct": 100.0,
+   "available_incl_delayed_pct": 100.0,
+   "downtime_min": 0,
+   "delayed_min": 0,
+   "unknown_h": 0.0,
+   "minutes": {
+    "ok": 1499.9,
+    "warn": 0.0,
+    "bad": 0.0,
+    "pause": 0.0,
+    "unknown": 0.0
+   },
+   "incidents": 0
+  }
+ },
+ {
+  "key": "forecasting-icon-ch1",
+  "collection": "ch.meteoschweiz.ogd-forecasting-icon-ch1",
+  "group": "E",
+  "metric": "age",
+  "updated": "2026-12-19T20:06:49Z",
+  "ref_time": null,
+  "available": null,
+  "value_min": 76.4,
+  "status": "ok",
+  "checked": "2026-12-19T21:23:15Z",
+  "run_files": 200,
+  "run_files_expected": 200,
+  "run_complete": true,
+  "run_ref": "2026-12-19T18:00:00Z",
+  "model_run": "2026-12-19T18:00:00Z",
+  "access": {
+   "ok": true,
+   "host": "rgw.cscs.ch",
+   "http_status": 206
+  },
+  "availability": {
+   "days": 30,
+   "since": "2026-11-19T21:38:19Z",
+   "observed_h": 411.0,
+   "available_pct": 98.99,
+   "available_incl_delayed_pct": 100.0,
+   "downtime_min": 0,
+   "delayed_min": 248,
+   "unknown_h": 308.8,
+   "minutes": {
+    "ok": 24410.3,
+    "warn": 247.5,
+    "bad": 0.0,
+    "pause": 0.0,
+    "unknown": 18526.9
+   },
+   "incidents": 2
+  },
+  "availability_year": {
+   "year": 2026,
+   "since": "2026-11-10T10:50:09Z",
+   "observed_h": 631.7,
+   "available_pct": 99.34,
+   "available_incl_delayed_pct": 100.0,
+   "downtime_min": 0,
+   "delayed_min": 248,
+   "unknown_h": 314.9,
+   "minutes": {
+    "ok": 37654.2,
+    "warn": 247.7,
+    "bad": 0.0,
+    "pause": 0.0,
+    "unknown": 18891.2
+   },
+   "incidents": 2,
+   "approximate": true
+  }
+ },
+ {
+  "key": "forecasting-icon-ch2",
+  "collection": "ch.meteoschweiz.ogd-forecasting-icon-ch2",
+  "group": "E",
+  "metric": "age",
+  "updated": "2026-12-19T21:24:17Z",
+  "ref_time": null,
+  "available": null,
+  "value_min": 0.0,
+  "status": "ok",
+  "checked": "2026-12-19T21:23:15Z",
+  "run_files": 201,
+  "run_files_expected": 201,
+  "run_complete": true,
+  "run_ref": "2026-12-19T12:00:00Z",
+  "model_run": "2026-12-19T18:00:00Z",
+  "access": {
+   "ok": true,
+   "host": "rgw.cscs.ch",
+   "http_status": 206
+  },
+  "availability": {
+   "days": 30,
+   "since": "2026-11-19T21:38:19Z",
+   "observed_h": 411.0,
+   "available_pct": 100.0,
+   "available_incl_delayed_pct": 100.0,
+   "downtime_min": 0,
+   "delayed_min": 0,
+   "unknown_h": 308.8,
+   "minutes": {
+    "ok": 24657.8,
+    "warn": 0.0,
+    "bad": 0.0,
+    "pause": 0.0,
+    "unknown": 18526.9
+   },
+   "incidents": 0
+  },
+  "availability_year": {
+   "year": 2026,
+   "since": "2026-11-10T10:50:09Z",
+   "observed_h": 631.7,
+   "available_pct": 100.0,
+   "available_incl_delayed_pct": 100.0,
+   "downtime_min": 0,
+   "delayed_min": 0,
+   "unknown_h": 314.9,
+   "minutes": {
+    "ok": 37901.9,
+    "warn": 0.0,
+    "bad": 0.0,
+    "pause": 0.0,
+    "unknown": 18891.2
+   },
+   "incidents": 0,
+   "approximate": true
+  }
+ },
+ {
+  "key": "local-forecasting",
+  "collection": "ch.meteoschweiz.ogd-local-forecasting",
+  "group": "E",
+  "metric": "latency",
+  "updated": null,
+  "ref_time": "2026-12-19T21:00:00Z",
+  "available": "2026-12-19T21:05:06Z",
+  "value_min": 5.1,
+  "status": "ok",
+  "checked": "2026-12-19T21:23:15Z",
+  "run_files": 32,
+  "run_files_expected": 32,
+  "run_complete": true,
+  "access": {
+   "ok": true,
+   "host": "data.geo.admin.ch",
+   "http_status": 206
+  },
+  "availability": {
+   "days": 30,
+   "since": "2026-11-19T21:38:19Z",
+   "observed_h": 411.0,
+   "available_pct": 98.06,
+   "available_incl_delayed_pct": 98.83,
+   "downtime_min": 287,
+   "delayed_min": 189,
+   "unknown_h": 308.8,
+   "minutes": {
+    "ok": 24181.9,
+    "warn": 189.3,
+    "bad": 286.6,
+    "pause": 0.0,
+    "unknown": 18526.9
+   },
+   "incidents": 5
+  },
+  "availability_year": {
+   "year": 2026,
+   "since": "2026-11-10T16:01:34Z",
+   "observed_h": 628.7,
+   "available_pct": 97.94,
+   "available_incl_delayed_pct": 98.54,
+   "downtime_min": 550,
+   "delayed_min": 226,
+   "unknown_h": 312.7,
+   "minutes": {
+    "ok": 36946.7,
+    "warn": 225.6,
+    "bad": 549.6,
+    "pause": 0.0,
+    "unknown": 18759.8
+   },
+   "incidents": 6,
+   "approximate": true
+  }
+ },
+ {
+  "key": "analysis-kenda-ch1",
+  "collection": "ch.meteoschweiz.ogd-analysis-kenda-ch1",
+  "group": "E",
+  "metric": "age",
+  "updated": "2026-12-19T20:47:43Z",
+  "ref_time": null,
+  "available": null,
+  "value_min": 35.5,
+  "status": "ok",
+  "checked": "2026-12-19T21:23:15Z",
+  "run_files": 36,
+  "run_files_expected": 36,
+  "run_complete": true,
+  "run_ref": "2026-12-19T18:00:00Z",
+  "model_run": "2026-12-19T18:00:00Z",
+  "access": {
+   "ok": true,
+   "host": "rgw.cscs.ch",
+   "http_status": 206
+  },
+  "availability": {
+   "days": 30,
+   "since": "2026-11-19T21:38:19Z",
+   "observed_h": 411.0,
+   "available_pct": 99.86,
+   "available_incl_delayed_pct": 100.0,
+   "downtime_min": 0,
+   "delayed_min": 33,
+   "unknown_h": 308.8,
+   "minutes": {
+    "ok": 24624.4,
+    "warn": 33.4,
+    "bad": 0.0,
+    "pause": 0.0,
+    "unknown": 18526.9
+   },
+   "incidents": 0
+  },
+  "availability_year": {
+   "year": 2026,
+   "since": "2026-11-10T10:50:09Z",
+   "observed_h": 631.7,
+   "available_pct": 99.91,
+   "available_incl_delayed_pct": 100.0,
+   "downtime_min": 0,
+   "delayed_min": 33,
+   "unknown_h": 314.9,
+   "minutes": {
+    "ok": 37869.0,
+    "warn": 32.9,
+    "bad": 0.0,
+    "pause": 0.0,
+    "unknown": 18891.2
+   },
+   "incidents": 0,
+   "approximate": true
+  }
+ }
+]

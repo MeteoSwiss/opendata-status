@@ -1,0 +1,109 @@
+{
+ "checked": "2026-12-19T21:23:15Z",
+ "services": [
+  {
+   "key": "svc-catalog",
+   "status": "ok",
+   "response_ms": 491,
+   "downloads": "21/21 downloads ok",
+   "name": {
+    "en": "Catalogue (STAC API, data.geo.admin.ch)",
+    "de": "Katalog (STAC API, data.geo.admin.ch)",
+    "fr": "Catalogue (API STAC, data.geo.admin.ch)",
+    "it": "Catalogo (API STAC, data.geo.admin.ch)"
+   },
+   "kind": "catalog",
+   "hosts": [
+    "data.geo.admin.ch"
+   ],
+   "availability": {
+    "days": 30,
+    "since": "2026-12-18T21:42:24Z",
+    "observed_h": 23.7,
+    "available_pct": 100.0,
+    "available_incl_delayed_pct": 100.0,
+    "downtime_min": 0,
+    "delayed_min": 0,
+    "unknown_h": 0.0,
+    "minutes": {
+     "ok": 1421.0,
+     "warn": 0.0,
+     "bad": 0.0,
+     "pause": 0.0,
+     "unknown": 0.0
+    },
+    "incidents": 0
+   },
+   "availability_year": {
+    "year": 2026,
+    "since": "2026-12-18T21:42:24Z",
+    "observed_h": 23.7,
+    "available_pct": 100.0,
+    "available_incl_delayed_pct": 100.0,
+    "downtime_min": 0,
+    "delayed_min": 0,
+    "unknown_h": 0.0,
+    "minutes": {
+     "ok": 1421.0,
+     "warn": 0.0,
+     "bad": 0.0,
+     "pause": 0.0,
+     "unknown": 0.0
+    },
+    "incidents": 0
+   }
+  },
+  {
+   "key": "svc-cscs-s3",
+   "status": "ok",
+   "response_ms": 384,
+   "downloads": "3/3 downloads ok",
+   "name": {
+    "en": "Download S3 CSCS (rgw.cscs.ch)",
+    "de": "Download S3 CSCS (rgw.cscs.ch)",
+    "fr": "Téléchargement S3 CSCS (rgw.cscs.ch)",
+    "it": "Download S3 CSCS (rgw.cscs.ch)"
+   },
+   "kind": "s3",
+   "hosts": [
+    "rgw.cscs.ch"
+   ],
+   "availability": {
+    "days": 30,
+    "since": "2026-12-18T21:42:24Z",
+    "observed_h": 23.7,
+    "available_pct": 100.0,
+    "available_incl_delayed_pct": 100.0,
+    "downtime_min": 0,
+    "delayed_min": 0,
+    "unknown_h": 0.0,
+    "minutes": {
+     "ok": 1421.0,
+     "warn": 0.0,
+     "bad": 0.0,
+     "pause": 0.0,
+     "unknown": 0.0
+    },
+    "incidents": 0
+   },
+   "availability_year": {
+    "year": 2026,
+    "since": "2026-12-18T21:42:24Z",
+    "observed_h": 23.7,
+    "available_pct": 100.0,
+    "available_incl_delayed_pct": 100.0,
+    "downtime_min": 0,
+    "delayed_min": 0,
+    "unknown_h": 0.0,
+    "minutes": {
+     "ok": 1421.0,
+     "warn": 0.0,
+     "bad": 0.0,
+     "pause": 0.0,
+     "unknown": 0.0
+    },
+    "incidents": 0
+   }
+  }
+ ]
+}
