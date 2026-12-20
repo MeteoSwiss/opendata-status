@@ -1,6 +1,6 @@
 # JSON endpoints and data files
 
-All endpoints are updated with every scheduled check (every 15 minutes). The live status on the page can be newer.
+All endpoints are updated with every scheduled check (every 15 minutes). The live status on the page can be newer. If a check fails, the page is deployed with the endpoints of the last successful check; `checked` shows their age.
 
 ## status.json
 
@@ -11,8 +11,9 @@ All endpoints are updated with every scheduled check (every 15 minutes). The liv
 | `api_version` | `1` – fields are only ever added within a version |
 | `checked` | Time of the check (UTC) |
 | `status` | Overall: `ok`, `warn` (≥ 1 delayed) or `bad` (≥ 1 down) |
+| `component_status` | The same in the common status-page vocabulary, see [Status vocabulary](#status-vocabulary) |
 | `summary` | Datasets up to date (`monitored`, `realtime`) and share of checks in the last 30 days in which all were up to date |
-| `groups[]` | Per group A–E: status, `total`, `ok` |
+| `groups[]` | Per group A–E: `status`, `component_status`, `total`, `ok` |
 | `items[]` | One entry per dataset, see below |
 | `services[]` | One entry per service, see below |
 | `links` | Page, history files, STAC API |
@@ -24,6 +25,7 @@ All endpoints are updated with every scheduled check (every 15 minutes). The liv
 | `key`, `name`, `group`, `collection`, `documentation` | Identification; `name` in de/fr/it/en |
 | `metric`, `interval` | See [measurement.md](measurement.md) |
 | `status` | `ok`, `warn`, `bad`, `pause`, `static`, `unknown` (error of the monitor) |
+| `component_status` | See [Status vocabulary](#status-vocabulary) |
 | `value_min`, `target_min`, `limit_min` | Age or latency in minutes, with target and limit |
 | `reference_time` | Latency: time the newest data refer to |
 | `published` | When the newest data became available on the STAC API |
@@ -35,7 +37,7 @@ All endpoints are updated with every scheduled check (every 15 minutes). The liv
 
 ```bash
 curl -s https://meteoswiss.github.io/opendata-status/api/v1/status.json \
-  | jq '.items[] | select(.status != "ok") | .key'
+  | jq '.items[] | select(.status == "warn" or .status == "bad") | .key'
 ```
 
 ### `services[]`
@@ -46,6 +48,7 @@ Also in `data/services.json` (`{checked, services}`).
 |:--|:--|
 | `key`, `name`, `kind`, `hosts` | `svc-catalog` (kind `catalog`), `svc-cscs-s3` (kind `s3`) |
 | `status` | `ok`, `bad`, `unknown` (monitor offline) |
+| `component_status` | See [Status vocabulary](#status-vocabulary) |
 | `response_ms` | Slowest probe of the check |
 | `downloads` | Download tests of the check on the service's hosts, e.g. `3/3 downloads ok` |
 | `detail` | What failed |
@@ -59,6 +62,7 @@ Also in `data/services.json` (`{checked, services}`).
 |:--|:--|
 | `start`, `end`, `duration_min` | `end` is `null` while `ongoing` |
 | `severity` | `warn` or `bad` |
+| `component_status` | `degradedPerformance` (delayed), `partialOutage` (down), `majorOutage` (down, layer `catalog`) |
 | `layer` | Likely layer: `dataset`, `delivery`, `storage` (with `hosts`), `catalog` – derived from what failed, not a confirmed cause |
 | per dataset | `start`, `end`, `checks`, `reasons`, `details` (e.g. HTTP status, host) |
 | `note` | Hand-written note from `incident-notes.json` |
@@ -68,6 +72,29 @@ Also in `data/services.json` (`{checked, services}`).
 
 **Grouping:** failures starting within one hour of each other, or while another failure of the incident is still running, form one incident. A single delayed check is ignored.
 
+## Status vocabulary
+
+Besides the own values (`status`), every status carries `component_status` in the vocabulary used by common status pages and monitoring tools, so that other tools can read the endpoints without their own mapping.
+
+| `status` | `component_status` | Note |
+|:--|:--|:--|
+| `ok` | `operational` | |
+| `warn` | `degradedPerformance` | |
+| `bad` | `majorOutage` | Datasets and services |
+| `bad` | `partialOutage` | Groups and overall, when not every rated dataset is down (otherwise `majorOutage`) |
+| `pause` | `underMaintenance` | Planned pause, e.g. winter break of phenology |
+| `static`, `unknown` | `null` | Not rated |
+
+```bash
+# Groups that are not operational
+curl -s https://meteoswiss.github.io/opendata-status/api/v1/status.json \
+  | jq '.groups[] | select(.component_status != "operational") | .group'
+```
+
+## Caching
+
+GitHub Pages serves the endpoints with `Cache-Control: max-age=600`. A response can therefore be up to 10 minutes older than the latest check, on top of the 15 minutes between checks. Guidelines for status APIs recommend 30–60 seconds; for data checked every 15 minutes the difference does not matter. Poll at most every 5 minutes and use `checked` for the age of a status.
+
 ## History files
 
 | File | Content |
@@ -75,6 +102,8 @@ Also in `data/services.json` (`{checked, services}`).
 | `data/history.json` | One entry per check |
 | `data/history_items.json` | One entry per check and dataset, and per check and service (keys `svc-*`) |
 | `data/services.json` | Latest service check with service availability |
+| `data/daily.json` | Day view of the page: per day (UTC) of the last 90 days the number of checks and per dataset or service the checks `[ok, warn, bad, other]` (other: `pause`, `unknown`); `first_check` is the earliest check known. Days without any check are missing |
+| `data/incidents_history.json` | All incidents since monitoring started (fields as in `incidents.json`), from the monthly archive and the current history; shown on the page [incidents/](https://meteoswiss.github.io/opendata-status/incidents/) |
 
 Available on the page under `data/` and at `https://raw.githubusercontent.com/MeteoSwiss/opendata-status/monitor-data/`. The history covers 35 days, so a full calendar month can be archived; everything on the page refers to the last 30 days.
 

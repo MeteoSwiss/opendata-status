@@ -21,6 +21,9 @@ Reads the existing history files from <data-dir> (if present) and writes:
     history.json        one row per check: how many real-time / monitored items were up to date
     history_items.json  one row per check and monitored item (datasets and services svc-*): status and measured minutes
     services.json       service availability: latest check of the catalog and the S3 at CSCS, availability
+    daily.json          one entry per day (UTC) of the last DAILY_DAYS days: checks per dataset and status,
+                        for the day view of the page (from the history and, with --archive, the archived months)
+    incidents_history.json  all incidents known: the archived months (with --archive) and the current history
 History is kept for RETENTION_DAYS (more than a month, so that a whole calendar month can be archived).
 
 With --archive <dir>, the first check of a month archives the previous calendar month there:
@@ -44,6 +47,8 @@ import urllib.parse
 import urllib.request
 
 RETENTION_DAYS = 35
+# day view of the page (30 and 90 days): days kept in daily.json
+DAILY_DAYS = 90
 TIMEOUT_S = 60
 FILES = "https://data.geo.admin.ch"
 UA = {"User-Agent": "MeteoSwiss-OGD-monitor"}
@@ -1004,10 +1009,113 @@ def services_doc(cfg, services, checked, avail, year):
     out = []
     for s in cfg.get("services", []):
         r = by_key.get(s["key"], {"key": s["key"], "status": "unknown"})
-        out.append({**r, "name": s.get("name"), "kind": s["kind"], "hosts": s.get("hosts", []),
+        out.append({**r, "component_status": component_status(r.get("status")),
+                    "name": s.get("name"), "kind": s["kind"], "hosts": s.get("hosts", []),
                     **({"availability": avail[s["key"]]} if s["key"] in avail else {}),
                     **({"availability_year": year[s["key"]]} if s["key"] in year else {})})
     return {"checked": checked, "services": out}
+
+
+# Status vocabulary of common status pages and monitoring tools (component status), next to the own
+# values ok / warn / bad. Datasets and services: one value per status; groups and overall: «bad» is a
+# majorOutage only when every rated dataset is down, otherwise a partialOutage.
+COMPONENT_STATUS = {"ok": "operational", "warn": "degradedPerformance", "bad": "majorOutage",
+                    "pause": "underMaintenance"}
+
+
+def component_status(status, rated=None):
+    """Component status for an own status; `rated` (list of own statuses) for groups and overall."""
+    if status == "bad" and rated is not None and not all(s == "bad" for s in rated):
+        return "partialOutage"
+    return COMPONENT_STATUS.get(status)
+
+
+def incident_component_status(x):
+    """Component status of an incident: delayed = degradedPerformance; down = majorOutage when the
+    whole catalog failed, otherwise partialOutage."""
+    if x["severity"] == "warn":
+        return "degradedPerformance"
+    return "majorOutage" if x.get("layer") == "catalog" else "partialOutage"
+
+
+def archived_items(archive_dir, since):
+    """Checks per dataset (history_items) of the archived months that end after `since`."""
+    out = []
+    if not archive_dir:
+        return out
+    folder = os.path.join(archive_dir, "history")
+    if not os.path.isdir(folder):
+        return out
+    for name in sorted(os.listdir(folder)):
+        if not name.endswith(".json.gz"):
+            continue
+        try:
+            start = dt.datetime.strptime(name[:7], "%Y-%m").replace(tzinfo=UTC)
+        except ValueError:
+            continue
+        end = (start + dt.timedelta(days=32)).replace(day=1)
+        if end <= since:
+            continue
+        with gzip.open(os.path.join(folder, name), "rt", encoding="utf-8") as f:
+            out += json.load(f).get("history_items", [])
+    return out
+
+
+def daily_summary(history_items, now, archive_dir=None, days=DAILY_DAYS):
+    """daily.json: per day (UTC) of the last `days` days the number of checks and per dataset (and
+    service svc-*) the checks [ok, warn, bad, other] (other: pause, unknown). Days without any check
+    are left out. first_check: the earliest check known, before it the page shows «before monitoring
+    started»."""
+    since = (now - dt.timedelta(days=days - 1)).replace(hour=0, minute=0, second=0, microsecond=0)
+    seen = set()
+    first = None
+    by_day = {}
+    slot = {"ok": 0, "warn": 1, "bad": 2}
+    for r in archived_items(archive_dir, since) + list(history_items):
+        if "key" not in r:
+            continue
+        k = (r["checked"], r["key"])
+        if k in seen:
+            continue
+        seen.add(k)
+        first = r["checked"] if first is None or r["checked"] < first else first
+        t = parse_iso(r["checked"])
+        if t < since:
+            continue
+        d = by_day.setdefault(t.strftime("%Y-%m-%d"), {"checks": set(), "items": {}})
+        d["checks"].add(r["checked"])
+        d["items"].setdefault(r["key"], [0, 0, 0, 0])[slot.get(r["status"], 3)] += 1
+    return {
+        "generated": iso(now),
+        "days": days,
+        "first_check": first,
+        "daily": [{"day": day, "checks": len(v["checks"]), "items": v["items"]} for day, v in sorted(by_day.items())],
+    }
+
+
+def incident_history(archive_dir, incidents, history_items):
+    """All incidents known, newest first: the archived months (incidents started in the month) up to
+    the start of the current history, then the incidents built from the history. An incident of the
+    history that overlaps a kept archived one of the same dataset (cut off by the retention) is left out."""
+    cutoff = min((r["checked"] for r in history_items), default=None)
+    archived = []
+    folder = os.path.join(archive_dir, "availability") if archive_dir else None
+    if folder and os.path.isdir(folder):
+        for name in sorted(os.listdir(folder)):
+            if not name.endswith(".json"):
+                continue
+            with open(os.path.join(folder, name), encoding="utf-8") as f:
+                archived += json.load(f).get("incidents", [])
+    kept = [x for x in archived if cutoff is None or x["start"] < cutoff]
+    ids = {x["id"] for x in kept}
+
+    def overlaps(a, b):
+        a_end, b_end = a["end"] or "9999", b["end"] or "9999"
+        keys = {d["key"] for d in a["datasets"]} & {d["key"] for d in b["datasets"]}
+        return keys and a["start"] < b_end and b["start"] < a_end
+
+    current = [x for x in incidents if x["id"] not in ids and not any(overlaps(x, k) for k in kept)]
+    return sorted(kept + current, key=lambda x: x["start"], reverse=True)
 
 
 def api_status(cfg, rows, history, history_items, now, checked, avail=None):
@@ -1037,6 +1145,7 @@ def api_status(cfg, rows, history, history_items, now, checked, avail=None):
             "metric": c["metric"],
             "interval": c.get("interval"),
             "status": r["status"],
+            "component_status": component_status(r["status"]),
             "value_min": r["value_min"],
             "target_min": c.get("ok_max_min"),
             "limit_min": c.get("warn_max_min"),
@@ -1065,7 +1174,9 @@ def api_status(cfg, rows, history, history_items, now, checked, avail=None):
     for g in sorted({i["group"] for i in items}):
         gi = [i for i in rated if i["group"] == g]
         if gi:
-            groups.append({"group": g, "status": worst(gi), "total": len(gi), "ok": sum(i["status"] == "ok" for i in gi)})
+            groups.append({"group": g, "status": worst(gi),
+                           "component_status": component_status(worst(gi), [i["status"] for i in gi]),
+                           "total": len(gi), "ok": sum(i["status"] == "ok" for i in gi)})
     rt = [i for i in rated if i["realtime"]]
     last = history[-1] if history else {}
     month = [h for h in history if (now - parse_iso(h["checked"])).days < 30 and h.get("monitored_total")]
@@ -1073,6 +1184,7 @@ def api_status(cfg, rows, history, history_items, now, checked, avail=None):
         "api_version": API_VERSION,
         "checked": checked,
         "status": worst(rated),
+        "component_status": component_status(worst(rated), [i["status"] for i in rated]),
         "summary": {
             "monitored": {"total": len(rated), "ok": sum(i["status"] == "ok" for i in rated)},
             "realtime": {"total": len(rt), "ok": sum(i["status"] == "ok" for i in rt)},
@@ -1084,6 +1196,8 @@ def api_status(cfg, rows, history, history_items, now, checked, avail=None):
             "page": base,
             "history": base + "data/history.json",
             "history_items": base + "data/history_items.json",
+            "daily": base + "data/daily.json",
+            "incidents_history": base + "data/incidents_history.json",
             "stac_api": cfg.get("stac_api", "https://data.geo.admin.ch/api/stac/v1"),
         },
     }
@@ -1254,8 +1368,9 @@ def main():
             row["availability"] = avail[row["key"]]
     # the history covers more than 30 days (for the monthly archive); the public list stays at 30 days
     since = now - dt.timedelta(days=30)
-    dump("incidents.json", {**incidents, "incidents": [x for x in incidents["incidents"]
-                                                       if x["ongoing"] or parse_iso(x["end"]) >= since]})
+    with_cs = lambda xs: [{**x, "component_status": incident_component_status(x)} for x in xs]
+    dump("incidents.json", {**incidents, "incidents": with_cs([x for x in incidents["incidents"]
+                                                               if x["ongoing"] or parse_iso(x["end"]) >= since])})
     if args.archive:
         written = archive_month(cfg, history, history_items, incidents["incidents"], now, args.archive)
         if written:
@@ -1283,6 +1398,11 @@ def main():
                              "services": svc_doc["services"]})
     dump("history.json", history)
     dump("history_items.json", history_items, compact=True)
+    # day view (30 and 90 days) and incident history: also from the archived months
+    dump("daily.json", daily_summary(history_items, now, archive_dir=args.archive), compact=True)
+    dump("incidents_history.json", {"generated": checked, "check_interval_min": incidents["check_interval_min"],
+                                    "incidents": with_cs(incident_history(args.archive, incidents["incidents"],
+                                                                          history_items))})
     print(f"{checked}: real-time up to date {counts['realtime_ok']}/{counts['realtime_total']}, "
           f"monitored {counts['monitored_ok']}/{counts['monitored_total']}")
     for r in rows:

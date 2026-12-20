@@ -21,8 +21,9 @@
 | `Header.jsx` | Header as on opendatadocs.meteoswiss.ch |
 | `OgdMonitor.jsx` | Page content |
 | `ApiBanner.jsx`, `apiStatus.mjs` | Banner when the STAC API itself is down or limited, with the state of catalogue, search and download |
-| `Strip.jsx` | History strip |
+| `Strip.jsx` | History strips: hours (72 h) and days (30 / 90 days) |
 | `Incidents.jsx` | Incident list |
+| `IncidentHistory.jsx` | Incident history page (`incidents/`, same bundle with `window.PAGE = 'incidents'`) |
 | `stac.mjs` | Live measurement with time limits |
 | `rules.mjs` | Rating rules, validity of measurements |
 | `format.jsx`, `strings.js` | Formatting, texts |

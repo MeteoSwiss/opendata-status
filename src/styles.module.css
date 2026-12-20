@@ -369,3 +369,21 @@
 
 /* link to an operator's status page while its service is down */
 .statusPageAlert { font-weight: 600; }
+
+/* overview: choice of the time span (72 hours, 30 or 90 days) next to the title */
+.overviewHead { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 8px 16px; }
+.views { display: inline-flex; border: 1px solid var(--m-line); border-radius: 5px; overflow: hidden; margin-bottom: 20px; }
+.viewBtn { padding: 4px 12px; border: 0; background: none; font: inherit; font-size: 14px; color: var(--m-muted); cursor: pointer; font-variant-numeric: tabular-nums; }
+.viewBtn + .viewBtn { border-left: 1px solid var(--m-line); }
+.viewBtn[aria-pressed="true"] { background: var(--m-ink); color: #fff; }
+.viewBtn:focus-visible { outline: 3px solid var(--m-focus); outline-offset: -3px; }
+@media (max-width: 650px) { .views { margin-bottom: 14px; } }
+
+/* incident list: «show all» and the link to the incident history */
+.incFooter { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 20px; margin-top: 10px !important; font-size: 14px; }
+.incFooter .more { margin-top: 0; }
+
+/* incident history page: one block per month */
+.month + .month { margin-top: 24px; }
+.monthTitle { font-size: 18px; font-weight: 600; margin: 8px 0 0; }
+.monthTitle small { font-size: 13px; font-weight: 400; color: var(--m-muted); margin-left: 6px; }

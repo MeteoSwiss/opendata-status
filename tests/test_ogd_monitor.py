@@ -805,3 +805,77 @@ class ServiceAvailability(unittest.TestCase):
                                     t("2027-02-01T00:10"), archive_dir=d, entries=self.cfg["services"],
                                     section="services")["svc-catalog"]
         self.assertEqual((y["available_pct"], y["downtime_min"], y["incidents"]), (90.0, 10, 1))
+
+
+class ComponentStatus(unittest.TestCase):
+    def test_vocabulary(self):
+        self.assertEqual([m.component_status(s) for s in ("ok", "warn", "bad", "pause", "static", "unknown")],
+                         ["operational", "degradedPerformance", "majorOutage", "underMaintenance", None, None])
+        # groups and overall: down only partly unless every rated dataset is down
+        self.assertEqual(m.component_status("bad", ["ok", "bad"]), "partialOutage")
+        self.assertEqual(m.component_status("bad", ["bad", "bad"]), "majorOutage")
+        self.assertEqual(m.component_status("warn", ["ok", "warn"]), "degradedPerformance")
+
+    def test_incident(self):
+        self.assertEqual(m.incident_component_status({"severity": "warn", "layer": "catalog"}), "degradedPerformance")
+        self.assertEqual(m.incident_component_status({"severity": "bad", "layer": "delivery"}), "partialOutage")
+        self.assertEqual(m.incident_component_status({"severity": "bad", "layer": "catalog"}), "majorOutage")
+
+
+def _write_archive(d, month, items, incidents=()):
+    import gzip
+    os.makedirs(os.path.join(d, "history"), exist_ok=True)
+    os.makedirs(os.path.join(d, "availability"), exist_ok=True)
+    with gzip.open(os.path.join(d, "history", f"{month}.json.gz"), "wt", encoding="utf-8") as f:
+        json.dump({"month": month, "history": [], "history_items": items}, f)
+    with open(os.path.join(d, "availability", f"{month}.json"), "w", encoding="utf-8") as f:
+        json.dump({"month": month, "incidents": list(incidents)}, f)
+
+
+def _inc(start, end, key="a", sev="bad"):
+    return {"id": start.replace(":", "").replace("-", "") + "-" + key, "start": start, "end": end, "ongoing": end is None,
+            "severity": sev, "layer": "dataset", "datasets": [{"key": key, "start": start, "end": end}]}
+
+
+class DailySummary(unittest.TestCase):
+    def test_days_from_archive_and_history(self):
+        archived = [{"key": "a", "checked": "2026-11-30T23:52:00Z", "status": "ok"},
+                    {"key": "a", "checked": "2026-11-30T23:37:00Z", "status": "bad"},
+                    {"key": "a", "checked": "2026-08-01T00:00:00Z", "status": "ok"}]  # older than 90 days
+        history = [{"key": "a", "checked": "2026-11-30T23:52:00Z", "status": "ok"},  # also archived: once
+                   {"key": "a", "checked": "2026-12-14T00:07:00Z", "status": "warn"},
+                   {"key": "a", "checked": "2026-12-14T00:22:00Z", "status": "pause"},
+                   {"key": "svc-catalog", "checked": "2026-12-14T00:07:00Z", "status": "ok"}]
+        with tempfile.TemporaryDirectory() as d:
+            _write_archive(d, "2026-11", archived)
+            doc = m.daily_summary(history, t("2026-12-20T10:00"), archive_dir=d)
+        self.assertEqual(doc["first_check"], "2026-08-01T00:00:00Z")
+        days = {x["day"]: x for x in doc["daily"]}
+        self.assertEqual(sorted(days), ["2026-11-30", "2026-12-14"])
+        self.assertEqual(days["2026-11-30"], {"day": "2026-11-30", "checks": 2, "items": {"a": [1, 0, 1, 0]}})
+        self.assertEqual(days["2026-12-14"]["items"], {"a": [0, 1, 0, 1], "svc-catalog": [1, 0, 0, 0]})
+        self.assertEqual(days["2026-12-14"]["checks"], 2)
+
+    def test_without_archive(self):
+        doc = m.daily_summary([{"key": "a", "checked": "2026-12-20T09:52:00Z", "status": "ok"}], t("2026-12-20T10:00"))
+        self.assertEqual([x["day"] for x in doc["daily"]], ["2026-12-20"])
+
+
+class IncidentHistory(unittest.TestCase):
+    def test_archive_before_history_then_current(self):
+        old = _inc("2026-11-13T13:39:03Z", "2026-11-13T14:14:39Z")
+        # archived, but within the history: the current version counts
+        both = _inc("2026-11-20T10:00:00Z", "2026-11-20T11:00:00Z")
+        # archived and cut off by the retention: the archived version counts, the cut one is left out
+        cut_old = _inc("2026-11-14T22:00:00Z", "2026-11-15T03:00:00Z")
+        cut_new = _inc("2026-11-15T00:07:00Z", "2026-11-15T03:00:00Z")
+        new = _inc("2026-12-18T17:25:00Z", "2026-12-18T18:16:00Z", key="b", sev="warn")
+        history = [{"key": "a", "checked": "2026-11-15T00:07:00Z", "status": "bad"}]
+        with tempfile.TemporaryDirectory() as d:
+            _write_archive(d, "2026-11", [], [old, both, cut_old])
+            got = m.incident_history(d, [new, both, cut_new], history)
+        self.assertEqual([x["id"] for x in got], [new["id"], both["id"], cut_old["id"], old["id"]])
+
+    def test_without_archive(self):
+        x = _inc("2026-12-18T17:25:00Z", None)
+        self.assertEqual(m.incident_history(None, [x], []), [x])

@@ -1,17 +1,73 @@
-// History strip: one bar per hour for the last 72 hours, with a popup per hour and the click
-// through to the incident behind a failed hour.
+// History strips: one bar per hour over the last 72 hours (Strip), or one bar per day (UTC) over the
+// last 30 or 90 days (DayStrip). Both show a popup per bar and click through to the incident behind a
+// failed bar.
 import React, {useMemo, useRef, useState} from 'react';
-import {fmtClock, fmtTime} from './format';
+import {fmtPct, fmtSpanTz} from './format';
 import styles from './styles.module.css';
 
 const HOURS = 72;
 const HOUR_MS = 3600e3;
+const DAY_MS = 86400e3;
 // unknown (error of the monitor itself) ranks like pause: it never hides a measured status of the hour
 const RANK = {pause: 0, unknown: 0, ok: 1, warn: 2, bad: 3};
 
-export default function Strip({checks, end, firstEver, t, incidents = []}) {
+// open an incident: in the list on this page (#incident-<id>) or on the incident history page
+const open = (href) => { if (href) window.location.href = href; };
+
+// The bar itself: bins [{cls, head, lines, href}], with pointer and keyboard navigation and a popup
+function BinStrip({bins, label, labels, t}) {
   const [sel, setSel] = useState(-1);
   const ref = useRef(null);
+  const n = bins.length;
+  const index = (ev) => {
+    const r = ref.current.getBoundingClientRect();
+    return Math.min(n - 1, Math.max(0, Math.floor(((ev.clientX - r.left) / r.width) * n)));
+  };
+  const onKey = (ev) => {
+    if (ev.key === 'ArrowLeft') { ev.preventDefault(); setSel((s) => Math.max(0, (s < 0 ? n : s) - 1)); }
+    else if (ev.key === 'ArrowRight') { ev.preventDefault(); setSel((s) => Math.min(n - 1, s < 0 ? n - 1 : s + 1)); }
+    else if (ev.key === 'Escape') setSel(-1);
+    else if (ev.key === 'Enter' && sel >= 0) open(bins[sel].href);
+  };
+  const b = sel >= 0 ? bins[sel] : null;
+  const left = sel >= 0 ? `clamp(0px, calc(${((sel + 0.5) / n) * 100}% - 140px), calc(100% - 280px))` : 0;
+
+  return (
+    <div className={styles.history}>
+      <div
+        ref={ref}
+        className={styles.strip}
+        style={n === HOURS ? undefined : {gridTemplateColumns: `repeat(${n}, minmax(0, 1fr))`, gap: n > 45 ? '1px' : undefined}}
+        role="img"
+        tabIndex={0}
+        aria-label={label}
+        onPointerMove={(ev) => setSel(index(ev))}
+        onPointerDown={(ev) => setSel(index(ev))}
+        onClick={(ev) => { const x = bins[index(ev)]; if (x) open(x.href); }}
+        onPointerLeave={(ev) => { if (ev.pointerType === 'mouse') setSel(-1); }}
+        onFocus={() => setSel((s) => (s < 0 ? n - 1 : s))}
+        onBlur={() => setSel(-1)}
+        onKeyDown={onKey}>
+        {bins.map((bin, i) => (
+          <div key={i} className={[styles.bin, bin.cls && styles[bin.cls], i === sel && styles.sel].filter(Boolean).join(' ')} />
+        ))}
+      </div>
+      {b && (
+        <div className={styles.pop} style={{left}}>
+          <p className={styles.muted}>{b.head}</p>
+          {b.lines.map((line, k) => <p key={k}>{line}</p>)}
+          {b.href && <p className={styles.toIncident}>{t.toIncident}</p>}
+        </div>
+      )}
+      <div className={styles.labels}><span>{labels[0]}</span><span>{labels[1]}</span></div>
+    </div>
+  );
+}
+
+// incidents overlapping [from, to)
+const overlapping = (incidents, from, to, end) => incidents.filter((x) => new Date(x.start) < to && (x.end ? new Date(x.end) : end) >= from);
+
+export default function Strip({checks, end, firstEver, t, incidents = [], incidentHref = () => null}) {
   const bins = useMemo(() => {
     const out = [];
     // bars aligned to full hours; the last bar is the current hour
@@ -24,58 +80,72 @@ export default function Strip({checks, end, firstEver, t, incidents = []}) {
       if (inBin.length) cls = inBin.reduce((w, c) => (RANK[c.cls] > RANK[w] ? c.cls : w), inBin[0].cls);
       else if (firstEver && to < firstEver) cls = 'pre';
       // incident behind a failed hour, for the click through to the incident list
-      const inc = cls === 'bad' || cls === 'warn'
-        ? incidents.find((x) => new Date(x.start) < to && (x.end ? new Date(x.end) : end) >= from)
-        : null;
-      out.push({from, to, cls, checks: inBin, inc});
+      const inc = cls === 'bad' || cls === 'warn' ? overlapping(incidents, from, to, end)[0] : null;
+      out.push({
+        cls,
+        head: fmtSpanTz(from, to, t, true),
+        lines: inBin.length ? inBin.map((c) => c.text) : [cls === 'pre' ? t.pre : t.noCheck],
+        href: inc ? incidentHref(inc) : null,
+      });
     }
     return out;
-  }, [checks, end, firstEver, incidents]);
-
+  }, [checks, end, firstEver, incidents, t, incidentHref]);
   const nBad = bins.filter((b) => b.cls === 'bad').length;
   const nWarn = bins.filter((b) => b.cls === 'warn').length;
-  const index = (ev) => {
-    const r = ref.current.getBoundingClientRect();
-    return Math.min(HOURS - 1, Math.max(0, Math.floor(((ev.clientX - r.left) / r.width) * HOURS)));
-  };
-  const onKey = (ev) => {
-    if (ev.key === 'ArrowLeft') { ev.preventDefault(); setSel((s) => Math.max(0, (s < 0 ? HOURS : s) - 1)); }
-    else if (ev.key === 'ArrowRight') { ev.preventDefault(); setSel((s) => Math.min(HOURS - 1, s < 0 ? HOURS - 1 : s + 1)); }
-    else if (ev.key === 'Escape') setSel(-1);
-    else if (ev.key === 'Enter' && sel >= 0 && bins[sel].inc) window.location.hash = `incident-${bins[sel].inc.id}`;
-  };
-  const b = sel >= 0 ? bins[sel] : null;
-  const left = sel >= 0 ? `clamp(0px, calc(${((sel + 0.5) / HOURS) * 100}% - 140px), calc(100% - 280px))` : 0;
+  return <BinStrip bins={bins} t={t} label={t.stripLabel(nBad, nWarn)} labels={[t.hoursAgo, t.now]} />;
+}
 
-  return (
-    <div className={styles.history}>
-      <div
-        ref={ref}
-        className={styles.strip}
-        role="img"
-        tabIndex={0}
-        aria-label={t.stripLabel(nBad, nWarn)}
-        onPointerMove={(ev) => setSel(index(ev))}
-        onPointerDown={(ev) => setSel(index(ev))}
-        onClick={(ev) => { const x = bins[index(ev)]; if (x && x.inc) window.location.hash = `incident-${x.inc.id}`; }}
-        onPointerLeave={(ev) => { if (ev.pointerType === 'mouse') setSel(-1); }}
-        onFocus={() => setSel((s) => (s < 0 ? HOURS - 1 : s))}
-        onBlur={() => setSel(-1)}
-        onKeyDown={onKey}>
-        {bins.map((bin, i) => (
-          <div key={i} className={[styles.bin, bin.cls && styles[bin.cls], i === sel && styles.sel].filter(Boolean).join(' ')} />
-        ))}
-      </div>
-      {b && (
-        <div className={styles.pop} style={{left}}>
-          <p className={styles.muted}>{fmtTime(b.from, t)} – {fmtClock(b.to, t)}</p>
-          {b.checks.length
-            ? b.checks.map((c, k) => <p key={k}>{c.text}</p>)
-            : <p>{b.cls === 'pre' ? t.pre : t.noCheck}</p>}
-          {b.inc && <p className={styles.toIncident}>{t.toIncident}</p>}
-        </div>
-      )}
-      <div className={styles.labels}><span>{t.hoursAgo}</span><span>{t.now}</span></div>
-    </div>
-  );
+// One bar per day (UTC) over `days` days for the datasets `keys`, from daily.json. Colour: the most
+// severe incident of these datasets on that day (as on common status pages), green if the day had
+// checks and no incident, «paused» if it had only paused checks, else no check or before monitoring.
+// The popup shows the share of checks up to date and the incidents of the day.
+export function DayStrip({daily, keys, days, end, t, incidents = [], name, incidentHref = () => null}) {
+  const bins = useMemo(() => {
+    const byDay = Object.fromEntries(((daily && daily.daily) || []).map((d) => [d.day, d]));
+    const first = daily && daily.first_check ? new Date(daily.first_check) : null;
+    const mine = incidents.filter((x) => x.datasets.some((d) => keys.includes(d.key)));
+    const top = Math.floor(+end / DAY_MS) * DAY_MS;
+    const out = [];
+    for (let i = 0; i < days; i++) {
+      const from = new Date(top - (days - 1 - i) * DAY_MS);
+      const to = new Date(+from + DAY_MS);
+      const d = byDay[from.toISOString().slice(0, 10)];
+      let ok = 0;
+      let rated = 0;
+      let other = 0;
+      if (d) {
+        keys.forEach((k) => {
+          const c = d.items[k];
+          if (!c) return;
+          ok += c[0];
+          rated += c[0] + c[1] + c[2];
+          other += c[3];
+        });
+      }
+      const incs = rated ? overlapping(mine, from, to, end) : [];
+      let cls = '';
+      if (incs.length) cls = incs.some((x) => x.severity === 'bad') ? 'bad' : 'warn';
+      else if (rated) cls = 'ok';
+      else if (other) cls = 'pause';
+      else if (first && to <= first) cls = 'pre';
+      const lines = [];
+      if (rated) lines.push(t.dayShare(fmtPct(ok / rated, t), rated));
+      else lines.push(cls === 'pause' ? t.status.pause : cls === 'pre' ? t.pre : t.noCheckDay);
+      incs.slice(0, 3).forEach((x) => {
+        const names = x.datasets.filter((ds) => keys.includes(ds.key)).map((ds) => name(ds.key));
+        lines.push(`${fmtSpanTz(new Date(x.start), x.end ? new Date(x.end) : null, t, false)} · ${t.status[x.severity]} · ${names.join(', ')}`);
+      });
+      if (incs.length > 3) lines.push(t.moreIncidents(incs.length - 3));
+      out.push({
+        cls,
+        head: `${from.toLocaleDateString(t.intl, {timeZone: 'UTC', weekday: 'short', day: 'numeric', month: 'long', year: 'numeric'})} (UTC)`,
+        lines,
+        href: incs.length ? incidentHref(incs[0]) : null,
+      });
+    }
+    return out;
+  }, [daily, keys, days, end, t, incidents, name, incidentHref]);
+  const nBad = bins.filter((b) => b.cls === 'bad').length;
+  const nWarn = bins.filter((b) => b.cls === 'warn').length;
+  return <BinStrip bins={bins} t={t} label={t.dayStripLabel(days, nBad, nWarn)} labels={[t.daysAgoLabel(days), t.today]} />;
 }
