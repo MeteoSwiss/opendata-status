@@ -8,7 +8,7 @@ import {apiState, probeFinding} from './apiStatus.mjs';
 import {providerName, serviceForHost} from './statusPages.mjs';
 import ApiBanner from './ApiBanner';
 import {fmtAge, fmtClock, fmtTime, segments} from './format';
-import Strip from './Strip';
+import Strip, {DayStrip} from './Strip';
 import Incidents from './Incidents';
 
 /**
@@ -39,6 +39,13 @@ const WAKE_AFTER_MS = 2 * 60e3;
 // and give the network this long to reconnect before querying
 const WAKE_DELAY_MS = 3e3;
 const KNOWN = ['ok', 'warn', 'bad'];
+// time span of the overview: 72 hours (one bar per hour) or 30 / 90 days (one bar per day, UTC)
+const VIEWS = {'72h': 0, '30d': 30, '90d': 90};
+function initialView() {
+  if (typeof window === 'undefined') return '72h';
+  const v = new URLSearchParams(window.location.search).get('view');
+  return v in VIEWS ? v : '72h';
+}
 const GROUPS = ['A', 'B', 'C', 'D', 'E'];
 
 // Group to open for a deep link: #group-D or #monitor-<item key>
@@ -190,6 +197,14 @@ export default function OgdMonitor({locale = 'en', dataUrl = DEFAULT_DATA_URL, r
   const [now, setNow] = useState(() => new Date());
   const liveMaxMs = 2 * refreshMinutes * 60e3; // a live result counts for two refresh intervals
   const [openGroups, setOpenGroups] = useState(() => new Set(groupFromHash()));
+  const [view, setView] = useState(initialView);
+  const days = VIEWS[view];
+  const chooseView = (v) => {
+    const u = new URL(window.location.href);
+    if (v === '72h') u.searchParams.delete('view'); else u.searchParams.set('view', v);
+    window.history.replaceState(null, '', u);
+    setView(v);
+  };
   const toggleGroup = (g) => setOpenGroups((prev) => {
     const next = new Set(prev);
     if (next.has(g)) next.delete(g); else next.add(g);
@@ -246,7 +261,7 @@ export default function OgdMonitor({locale = 'en', dataUrl = DEFAULT_DATA_URL, r
     if (historyRunning.current) return;
     historyRunning.current = true;
     try {
-      const [summary, items, latest, incidentsDoc, servicesDoc] = await Promise.all([
+      const [summary, items, latest, incidentsDoc, servicesDoc, daily, incHistDoc] = await Promise.all([
         fetchJson(`${dataUrl}/history.json`),
         fetchJson(`${dataUrl}/history_items.json`),
         // latest scheduled check: download test, and fallback when the live query fails
@@ -254,9 +269,13 @@ export default function OgdMonitor({locale = 'en', dataUrl = DEFAULT_DATA_URL, r
         fetchJson(`${dataUrl}/incidents.json`).catch(() => null),
         // service availability (catalogue, S3 at CSCS); missing before the first service check
         fetchJson(`${dataUrl}/services.json`).catch(() => null),
+        // day view (30 / 90 days) and all incidents since monitoring started; missing in older deployments
+        fetchJson(`${dataUrl}/daily.json`).catch(() => null),
+        fetchJson(`${dataUrl}/incidents_history.json`).catch(() => null),
       ]);
       setHistory({summary, items, latest, incidents: incidentsDoc ? incidentsDoc.incidents : null,
-        services: servicesDoc ? servicesDoc.services : null, loadedAt: new Date()});
+        services: servicesDoc ? servicesDoc.services : null, daily,
+        incidentsAll: incHistDoc ? incHistDoc.incidents : null, loadedAt: new Date()});
     } catch {
       // keep what was loaded before; its age shows in the notice about the scheduled check
       setHistory((prev) => (prev ? {...prev, error: true} : {error: true, summary: [], items: [], latest: []}));
@@ -365,8 +384,14 @@ export default function OgdMonitor({locale = 'en', dataUrl = DEFAULT_DATA_URL, r
 
   const hist = history || {summary: [], items: []};
   const incidents = (history && history.incidents) || [];
+  // day view: incidents since monitoring started (falls back to the last 30 days)
+  const incidentsAll = (history && history.incidentsAll) || incidents;
+  // an incident of the last 30 days is in the list on this page, older ones on the incident history page
+  const listed = new Set(incidents.map((x) => x.id));
+  const incidentHref = (x) => (listed.has(x.id) ? `#incident-${x.id}` : `incidents/?lang=${locale}#incident-${x.id}`);
   const api = apiState({probe, live, incidents, now, liveMaxMs, offline, wokeAt});
   const byKey = Object.fromEntries(rows.map((r) => [r.c.key, r]));
+  const keyName = (k) => (byKey[k] ? name(byKey[k].c) : k);
   const allChecks = [...hist.summary.map((h) => +new Date(h.checked))];
   const firstEver = allChecks.length ? new Date(Math.min(...allChecks)) : now;
   // the scheduled check runs every 15 minutes: say so when it has stopped (e.g. workflow disabled)
@@ -432,8 +457,11 @@ export default function OgdMonitor({locale = 'en', dataUrl = DEFAULT_DATA_URL, r
         </div>
         {r.c.monitoring_pending
           ? <p className={styles.pending}>{t.pending}</p>
-          : <Strip checks={itemChecks(r)} end={now} firstEver={firstEver} t={t}
-              incidents={incidents.filter((x) => x.datasets.some((d) => d.key === r.c.key))} />}
+          : days
+            ? <DayStrip daily={hist.daily} keys={[r.c.key]} days={days} end={now} t={t} incidents={incidentsAll}
+                name={keyName} incidentHref={incidentHref} />
+            : <Strip checks={itemChecks(r)} end={now} firstEver={firstEver} t={t} incidentHref={incidentHref}
+                incidents={incidents.filter((x) => x.datasets.some((d) => d.key === r.c.key))} />}
         <p className={styles.statLine}>{segments(r.c.collection.replace('ch.meteoschweiz.', '')
           + (r.avail && r.c.show_availability ? ` · ${t.availSeg(fmtPct2(r.avail.available_pct, t), availSince(r.avail, now) && fmtSince(availSince(r.avail, now), t, true))}${provisionalUntil(now) ? ` (${t.availSegProvisional})` : ''}` : '') + ' · ' + (r.c.metric === 'latency'
           ? t.metaLat(fmtAge(r.c.ok_max_min, t), fmtTime(r.m.ref, t))
@@ -507,8 +535,15 @@ export default function OgdMonitor({locale = 'en', dataUrl = DEFAULT_DATA_URL, r
       </div>
 
       <div className={styles.section}>
-        <p className={styles.h2}>{t.overview}</p>
-        <p className={`${styles.small} ${styles.sub2}`}>{t.overviewSub}</p>
+        <div className={styles.overviewHead}>
+          <p className={styles.h2}>{t.overview}</p>
+          <div className={styles.views} role="group" aria-label={t.viewLabel}>
+            {Object.keys(VIEWS).map((v) => (
+              <button key={v} type="button" className={styles.viewBtn} aria-pressed={view === v} onClick={() => chooseView(v)}>{t.views[v]}</button>
+            ))}
+          </div>
+        </div>
+        <p className={`${styles.small} ${styles.sub2}`}>{days ? t.overviewSubDays(days) : t.overviewSub}</p>
         <div className={`${styles.legend} ${styles.legendTop}`}>
           {['ok', 'warn', 'bad', 'pause', 'empty', 'pre'].map((k) => (
             <span key={k}><i className={`${styles.swatch} ${styles[k]}`} />{t.legend[k]}</span>
@@ -517,6 +552,8 @@ export default function OgdMonitor({locale = 'en', dataUrl = DEFAULT_DATA_URL, r
         <p className={`${styles.small} ${styles.greenMeans}`}>{t.greenMeans}</p>
         {history && history.error && !lastCheck && <p className={styles.notice}>{t.historyMissing(Boolean(liveAt))}</p>}
         {checkOverdue && <p className={styles.notice} role="status">{t.checkOverdue(fmtTime(lastCheck, t, true))}</p>}
+        {days > 0 && provisionalUntil(now) && <p className={styles.notice} role="note">{t.daysProvisional(fmtSince(provisionalUntil(now), t))}</p>}
+        {days > 0 && history && !history.daily && !history.error && <p className={styles.notice}>{t.daysMissing}</p>}
         <div className={styles.bars}>
           {GROUPS.map((g) => {
             // order as in config.json (= order of the documentation)
@@ -551,8 +588,11 @@ export default function OgdMonitor({locale = 'en', dataUrl = DEFAULT_DATA_URL, r
                         : t.ofCurrent(ok, rated.length)}
                   </span>
                 </div>
-                <Strip checks={groupChecks(list)} end={now} firstEver={firstEver} t={t}
-                  incidents={incidents.filter((x) => x.datasets.some((d) => list.some((r) => r.c.key === d.key)))} />
+                {days
+                  ? <DayStrip daily={hist.daily} keys={list.map((r) => r.c.key)} days={days} end={now} t={t}
+                      incidents={incidentsAll} name={keyName} incidentHref={incidentHref} />
+                  : <Strip checks={groupChecks(list)} end={now} firstEver={firstEver} t={t} incidentHref={incidentHref}
+                      incidents={incidents.filter((x) => x.datasets.some((d) => list.some((r) => r.c.key === d.key)))} />}
                 {t.groupNote && t.groupNote[g] && (
                   <p className={styles.groupNote}>
                     {t.groupNote[g].pre}<a href={t.groupNote[g].url}>{t.groupNote[g].link}</a>{t.groupNote[g].post}
@@ -567,7 +607,7 @@ export default function OgdMonitor({locale = 'en', dataUrl = DEFAULT_DATA_URL, r
         </div>
       </div>
 
-      <Incidents incidents={history && history.incidents} byKey={byKey} name={name} t={t} locale={locale} />
+      <Incidents incidents={history && history.incidents} byKey={byKey} name={name} t={t} locale={locale} now={now} />
 
       <Availability rows={rows.filter((r) => r.avail && r.c.show_availability)} name={name} locale={locale} now={now} t={t} />
 

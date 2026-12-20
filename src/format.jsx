@@ -1,6 +1,11 @@
-// Formatting of durations, times, percentages and status lines (time zone Europe/Zurich).
+// Formatting of durations, times, percentages and status lines. Times are shown in Europe/Zurich,
+// except where a function says otherwise (incidents: UTC with the local time in brackets).
 import React from 'react';
 import styles from './styles.module.css';
+
+const ZONE = 'Europe/Zurich';
+// a time counts as recent for this long: shown relative («3 hours ago») instead of with its date
+export const RECENT_MS = 24 * 3600e3;
 
 // ago: after «vor» (German dative: «vor 2 Tagen»)
 export function fmtAge(min, t, ago = false) {
@@ -15,18 +20,18 @@ export function fmtAge(min, t, ago = false) {
   return `${Math.round(m / 1440)} ${ago ? t.unit.daysAgo : t.unit.days}`;
 }
 
-export function fmtTime(date, t, withYear = false) {
+export function fmtTime(date, t, withYear = false, tz = ZONE) {
   if (!date) return '–';
-  const o = {timeZone: 'Europe/Zurich', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit'};
+  const o = {timeZone: tz, day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit'};
   if (withYear) o.year = 'numeric';
   return new Date(date).toLocaleString(t.intl, o);
 }
 
 // Time span; on the same day the date only once: «27.11., 04:38–11:14»
-export function fmtRange(start, end, t) {
-  const day = (d) => new Date(d).toLocaleDateString(t.intl, {timeZone: 'Europe/Zurich'});
-  if (end && day(start) === day(end)) return `${fmtTime(start, t)}–${fmtClock(end, t)}`;
-  return `${fmtTime(start, t)} – ${end ? fmtTime(end, t) : ''}`;
+export function fmtRange(start, end, t, tz = ZONE) {
+  const day = (d) => dayIn(d, tz);
+  if (end && day(start) === day(end)) return `${fmtTime(start, t, false, tz)}–${fmtClock(end, t, tz)}`;
+  return `${fmtTime(start, t, false, tz)} – ${end ? fmtTime(end, t, false, tz) : ''}`;
 }
 
 // Seconds of a measured response time: one decimal below 10 s («0,3 s»), whole seconds above («25 s»)
@@ -35,9 +40,48 @@ export function fmtSec(ms, t) {
   return `${(s < 10 ? Math.round(s * 10) / 10 : Math.round(s)).toLocaleString(t.intl)}\u00a0s`;
 }
 
-export function fmtClock(date, t) {
-  return new Date(date).toLocaleTimeString(t.intl, {timeZone: 'Europe/Zurich', hour: '2-digit', minute: '2-digit'});
+export function fmtClock(date, t, tz = ZONE) {
+  return new Date(date).toLocaleTimeString(t.intl, {timeZone: tz, hour: '2-digit', minute: '2-digit'});
 }
+
+// Short name of the local time zone at that time: «MEZ»/«MESZ», «CET»/«CEST», «UTC+1»/«UTC+2»
+export function zoneName(date, t) {
+  const p = new Intl.DateTimeFormat(t.intl, {timeZone: ZONE, timeZoneName: 'short'}).formatToParts(new Date(date));
+  const z = p.find((x) => x.type === 'timeZoneName');
+  return z ? z.value : ZONE;
+}
+
+const dayIn = (d, tz) => new Date(d).toLocaleDateString('en-CA', {timeZone: tz});
+
+// time or span in one time zone; the date only with withDate or where the span crosses midnight
+function span(start, end, t, tz, withDate) {
+  const sameDay = !end || dayIn(start, tz) === dayIn(end, tz);
+  if (!withDate && sameDay) return end ? `${fmtClock(start, t, tz)}–${fmtClock(end, t, tz)}` : fmtClock(start, t, tz);
+  if (!end) return fmtTime(start, t, false, tz);
+  return sameDay ? `${fmtTime(start, t, false, tz)}–${fmtClock(end, t, tz)}` : `${fmtTime(start, t, false, tz)} – ${fmtTime(end, t, false, tz)}`;
+}
+
+// Time or span in UTC with the local time in brackets: «18.12., 17:25–18:16 UTC (18:25–19:16 MEZ)».
+// The local part repeats the date only where the local day differs from the UTC day.
+// withDate false (recent times): «17:25–18:16 UTC (18:25–19:16 MEZ)».
+// inner: inside text that is already in brackets, the local time follows after a comma instead.
+export function fmtSpanTz(start, end, t, withDate = true, inner = false) {
+  const shifted = [start, end].filter(Boolean).some((d) => dayIn(d, 'UTC') !== dayIn(d, ZONE));
+  const local = `${span(start, end, t, ZONE, withDate && shifted)} ${zoneName(start, t)}`;
+  return `${span(start, end, t, 'UTC', withDate)} UTC${inner ? `, ${local}` : ` (${local})`}`;
+}
+
+// Relative time: «vor 3 Stunden», «il y a 25 minutes», «yesterday»
+export function fmtRel(date, now, t) {
+  const s = (+new Date(date) - +now) / 1000;
+  const rtf = new Intl.RelativeTimeFormat(t.intl, {numeric: 'auto'});
+  const a = Math.abs(s);
+  if (a < 3600) return rtf.format(Math.round(s / 60), 'minute');
+  if (a < 86400) return rtf.format(Math.round(s / 3600), 'hour');
+  return rtf.format(Math.round(s / 86400), 'day');
+}
+
+export const capitalize = (s) => s.charAt(0).toUpperCase() + s.slice(1);
 
 export function fmtPct(v, t) {
   if (v === null || v === undefined || Number.isNaN(v)) return '–';

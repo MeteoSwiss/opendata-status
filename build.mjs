@@ -1,4 +1,4 @@
-// Builds the static page into dist/: index.html, assets/main.{js,css}, static/ (logos, favicon), config.json, data/, api/v1/status.json.
+// Builds the static page into dist/: index.html, incidents/index.html (incident history), assets/main.{js,css}, static/ (logos, favicon), config.json, data/, api/v1/status.json.
 // `npm start` serves it on http://localhost:8000 with local data from ./data or ./seed.
 import * as esbuild from 'esbuild';
 import fs from 'node:fs';
@@ -9,7 +9,15 @@ const source = repo ? `https://github.com/${repo}` : '#';
 
 fs.rmSync('dist', {recursive: true, force: true});
 fs.mkdirSync('dist/data', {recursive: true});
-fs.writeFileSync('dist/index.html', fs.readFileSync('index.html', 'utf8').replace('__SOURCE_URL__', source));
+const html = fs.readFileSync('index.html', 'utf8').replace('__SOURCE_URL__', source);
+fs.writeFileSync('dist/index.html', html);
+// incident history: same bundle in incidents/, with <base href="../"> so that assets, data and links
+// resolve as on the status page
+fs.mkdirSync('dist/incidents', {recursive: true});
+fs.writeFileSync('dist/incidents/index.html', html
+  .replace('<head>', '<head>\n  <base href="../">')
+  .replace('<title>Open Data Status MeteoSchweiz</title>', '<title>Vorfall-Historie · Open Data Status MeteoSchweiz</title>')
+  .replace('<script>window.SOURCE_URL', "<script>window.PAGE = 'incidents'; window.SOURCE_URL"));
 fs.copyFileSync('config.json', 'dist/config.json');
 fs.writeFileSync('dist/.nojekyll', '');
 // logos (as on opendatadocs.meteoswiss.ch), favicon, icons
