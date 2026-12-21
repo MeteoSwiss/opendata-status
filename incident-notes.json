@@ -5,10 +5,10 @@
    "incident": "20261217T133919Z-forecasting-icon-ch1",
    "key": "satellite-derived-grid",
    "text": {
-    "en": "No updated data were available. Reason: Input data were missing due to an incident at ECMWF (see status: https://status.ecmwf.int). The data for 16 December are still missing (as of 21 December 2026).",
-    "de": "Es waren keine aktualisierten Daten verfügbar. Grund: Eingangsdaten fehlten wegen eines Vorfalls beim ECMWF (siehe Status: https://status.ecmwf.int). Die Daten vom 16. Dezember fehlen weiterhin (Stand 21. Dezember 2026).",
-    "fr": "Aucune donnée actualisée n’était disponible. Raison : des données d’entrée manquaient en raison d’un incident à l’ECMWF (voir le statut : https://status.ecmwf.int). Les données du 16 décembre manquent toujours (état au 21 décembre 2026).",
-    "it": "Non erano disponibili dati aggiornati. Motivo: mancavano dati di input a causa di un incidente presso l’ECMWF (vedi stato: https://status.ecmwf.int). I dati del 16 dicembre mancano ancora (stato al 21 dicembre 2026)."
+    "en": "No updated data were available. Reason: Input data were missing due to an incident at ECMWF (see status: https://status.ecmwf.int). The data for 16 December were delivered on 21 December.",
+    "de": "Es waren keine aktualisierten Daten verfügbar. Grund: Eingangsdaten fehlten wegen eines Vorfalls beim ECMWF (siehe Status: https://status.ecmwf.int). Die Daten vom 16. Dezember wurden am 21. Dezember nachgeliefert.",
+    "fr": "Aucune donnée actualisée n’était disponible. Raison : des données d’entrée manquaient en raison d’un incident à l’ECMWF (voir le statut : https://status.ecmwf.int). Les données du 16 décembre ont été livrées le 21 décembre.",
+    "it": "Non erano disponibili dati aggiornati. Motivo: mancavano dati di input a causa di un incidente presso l’ECMWF (vedi stato: https://status.ecmwf.int). I dati del 16 dicembre sono stati forniti il 21 dicembre."
    }
   },
   {
