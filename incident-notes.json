@@ -1,5 +1,5 @@
 {
- "description": "Notes written by hand for datasets of incidents, e.g. the known cause. Applied on every run by scripts/ogd_monitor.py and shown on the page under the incident. incident: incident id (deep link #incident-<id>); key: dataset; text: note per language (missing languages fall back to en). Entries of incidents older than 30 days have no effect and can be removed.",
+ "description": "Notes written by hand for datasets of incidents, e.g. the known cause. Applied on every run by scripts/ogd_monitor.py and shown on the page under the incident. incident: incident id (deep link #incident-<id>); key: dataset; text: note per language (missing languages fall back to en). Optional from / until (UTC): when the data were due and there again, where the monitor could not record it. Entries are also applied to archived incidents and stay in the file.",
  "items": [
   {
    "incident": "20261217T133919Z-forecasting-icon-ch1",
@@ -20,6 +20,42 @@
     "fr": "Le run de 09 UTC était incomplet : 50 fichiers sur 200 à la dernière échéance de prévision. Les totaux de 100 et 300 indiqués ci-dessus étaient mal comptés.",
     "it": "La corsa delle 09 UTC era incompleta: 50 file su 200 all’ultima scadenza di previsione. I totali di 100 e 300 indicati sopra erano conteggiati in modo errato."
    }
+  },
+  {
+   "incident": "20261218T172511Z-local-forecasting",
+   "key": "local-forecasting",
+   "from": "2026-12-18T17:15:00Z",
+   "until": "2026-12-18T18:04:18Z"
+  },
+  {
+   "incident": "20261217T173830Z-local-forecasting",
+   "key": "local-forecasting",
+   "from": "2026-12-17T17:15:00Z",
+   "until": "2026-12-17T17:26:54Z"
+  },
+  {
+   "incident": "20261217T133919Z-forecasting-icon-ch1",
+   "key": "local-forecasting",
+   "from": "2026-12-17T13:15:00Z",
+   "until": "2026-12-17T13:36:12Z"
+  },
+  {
+   "incident": "20261127T033855Z-smn-klo",
+   "key": "local-forecasting",
+   "from": "2026-11-27T04:15:00Z",
+   "until": "2026-11-27T09:17:48Z"
+  },
+  {
+   "incident": "20261126T081844Z-local-forecasting",
+   "key": "local-forecasting",
+   "from": "2026-11-26T08:15:00Z",
+   "until": "2026-11-26T09:05:06Z"
+  },
+  {
+   "incident": "20261118T072622Z-smn-precip-win",
+   "key": "local-forecasting",
+   "from": "2026-11-18T08:15:00Z",
+   "until": "2026-11-18T13:29:30Z"
   }
  ]
 }

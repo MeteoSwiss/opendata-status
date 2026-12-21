@@ -3142,6 +3142,17 @@
     "value_min": null
    },
    "reason": "a single request to the STAC API failed with an HTTP error (not repeated); all other measurements of the same check succeeded, including station KLO of the same collection and the catalogue; not a confirmed outage (requests are repeated once since 21 Dec 2026)"
+  },
+  {
+   "key": "local-forecasting",
+   "checked": "2026-12-18T17:53:31Z",
+   "status": "warn",
+   "value_min": 53.5,
+   "was": {
+    "status": "bad",
+    "value_min": 53.5
+   },
+   "reason": "run incomplete (25 of 32 files): delayed at most, not down (rule since 21 Dec 2026)"
   }
  ]
 }

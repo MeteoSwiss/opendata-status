@@ -44,6 +44,7 @@ This is stricter than reachability monitoring (e.g. ginko.ch/ogd_monitor), which
 - Percentages have two decimals and are **rounded down** – 100 % means no downtime at all.
 - Winter breaks and suspensions are left out.
 - **Resolution is 15 minutes**: an outage shorter than that between two checks is not seen.
+- Availability counts by check; the period shown for an incident follows from when the data were due and arrived (`data_from`, `data_until`), so the two can differ by some minutes.
 - An incident's duration covers delayed *and* down time, so it is longer than `downtime_min`. One incident can span several datasets.
 
 ## Service availability

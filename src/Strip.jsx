@@ -3,6 +3,7 @@
 // failed bar.
 import React, {useMemo, useRef, useState} from 'react';
 import {fmtPct, fmtSpanTz} from './format';
+import {shownEnd, shownStart} from './Incidents';
 import styles from './styles.module.css';
 
 const HOURS = 72;
@@ -133,7 +134,7 @@ export function DayStrip({daily, keys, days, end, t, incidents = [], name, incid
       else lines.push(cls === 'pause' ? t.status.pause : cls === 'pre' ? t.pre : t.noCheckDay);
       incs.slice(0, 3).forEach((x) => {
         const names = x.datasets.filter((ds) => keys.includes(ds.key)).map((ds) => name(ds.key));
-        lines.push(`${fmtSpanTz(new Date(x.start), x.end ? new Date(x.end) : null, t, false)} · ${t.status[x.severity]} · ${names.join(', ')}`);
+        lines.push(`${fmtSpanTz(new Date(shownStart(x)), x.end ? new Date(shownEnd(x)) : null, t, false)} · ${t.status[x.severity]} · ${names.join(', ')}`);
       });
       if (incs.length > 3) lines.push(t.moreIncidents(incs.length - 3));
       out.push({

@@ -16,7 +16,7 @@ export function pauseEnd(c, now) {
 }
 
 // Rates one measurement: {cls, value} (value in minutes; stalled: latency item without new data).
-// m: {updated} for metric age, {ref, available} for metric latency.
+// m: {updated} for metric age, {ref, available, run} for metric latency (run: {complete} for model runs).
 export function classify(c, now, m) {
   if (c.ok_max_min === null) return {cls: 'static', value: null};
   if (((c.season && c.season.pause_months) || []).includes(now.getUTCMonth() + 1)) {
@@ -34,6 +34,8 @@ export function classify(c, now, m) {
   if (!m.ref || !m.available) return {cls: 'bad', value: null};
   const lat = Math.max(0, (m.available - m.ref) / 60e3);
   if ((now - m.ref) / 60e3 > c.interval_min + c.warn_max_min) return {cls: 'bad', value: lat, stalled: true};
+  // an incomplete run counts as delayed at most: most of its files are there
+  if (m.run && !m.run.complete && lat > c.ok_max_min) return {cls: 'warn', value: lat};
   return {cls: lat <= c.ok_max_min ? 'ok' : lat <= c.warn_max_min ? 'warn' : 'bad', value: lat};
 }
 
