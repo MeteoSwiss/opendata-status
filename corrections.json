@@ -3105,6 +3105,43 @@
    "until": "2026-12-20T19:24:26Z",
    "status": "ok",
    "reason": "false alarm: horizon 0 of the 15 UTC run was published twice (400 instead of 200 items), so 400 files were expected at the last horizon; all runs were complete and on time (files published twice count once since 21 Dec 2026)"
+  },
+  {
+   "key": "pollen",
+   "from": "2026-11-23T16:27:11Z",
+   "until": "2026-11-23T16:38:07Z",
+   "status": "ok",
+   "value_min": 17.8,
+   "reason": "false alarm: reference time read from outdated copies in the CDN cache (up to 2 h old), so the value jumped between 77.8 and 137.8 min; the same publication gave 17.8 min after the fix deployed on 23 Nov 2026, 16:38 UTC"
+  },
+  {
+   "key": "forecasting-icon-ch1",
+   "from": "2026-12-17T15:12:00Z",
+   "until": "2026-12-17T16:24:54Z",
+   "status": "ok",
+   "reason": "false alarm: the 12 UTC run had all 200 files at its last horizon, but files at horizon 0 published twice made the monitor expect 300 (same pattern as on 20 Dec 2026); the checks before (09 UTC run incomplete) remain delayed"
+  },
+  {
+   "key": "smn-tower",
+   "checked": "2026-12-18T06:20:17Z",
+   "status": "unknown",
+   "value_min": null,
+   "was": {
+    "status": "bad",
+    "value_min": null
+   },
+   "reason": "a single request to the STAC API failed with an HTTP error (not repeated); all other measurements of the same check succeeded; not a confirmed outage (requests are repeated once since 21 Dec 2026)"
+  },
+  {
+   "key": "smn",
+   "checked": "2026-12-20T13:12:20Z",
+   "status": "unknown",
+   "value_min": null,
+   "was": {
+    "status": "bad",
+    "value_min": null
+   },
+   "reason": "a single request to the STAC API failed with an HTTP error (not repeated); all other measurements of the same check succeeded, including station KLO of the same collection and the catalogue; not a confirmed outage (requests are repeated once since 21 Dec 2026)"
   }
  ]
 }

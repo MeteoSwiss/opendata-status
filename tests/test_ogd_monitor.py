@@ -9,6 +9,7 @@ import os
 import sys
 import tempfile
 import unittest
+import urllib.error
 from unittest import mock
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "scripts"))
@@ -211,6 +212,29 @@ class CheckItem(unittest.TestCase):
         with mock.patch("sys.stderr"):
             row, error, *_ = self.check(error=OSError("timeout"))
         self.assertEqual((row["status"], row["reason"], row["detail"], error), ("bad", "check_failed", "OSError", "OSError"))
+
+    def retry(self, *results, retry_s=10):
+        with mock.patch.object(m, "measure_item", side_effect=results) as measure, \
+                mock.patch.object(m, "newest_access", return_value=None), \
+                mock.patch.object(m.time, "sleep") as sleep, mock.patch("sys.stderr"):
+            row, error, origin = m.check_item("api", self.cfg, self.now, retry_s=retry_s)
+        return row, error, origin, measure.call_count, sleep.call_count
+
+    def test_single_failed_request_is_no_outage(self):  # false alarms on 18 and 20 Dec 2026
+        err = urllib.error.HTTPError("u", 503, "Service Unavailable", {}, None)
+        row, *rest = self.retry(err, {"updated": t("2026-11-24T11:50")})
+        self.assertEqual((row["status"], *rest), ("ok", None, None, 2, 1))
+        self.assertNotIn("reason", row)
+
+    def test_failed_twice_is_down_with_http_status(self):
+        err = urllib.error.HTTPError("u", 503, "Service Unavailable", {}, None)
+        row, *rest = self.retry(err, err)
+        self.assertEqual((row["status"], row["reason"], row["detail"], *rest),
+                         ("bad", "check_failed", "HTTP 503", "HTTP 503", "service", 2, 1))
+
+    def test_no_repeat_for_monitor_errors_or_without_retry(self):
+        self.assertEqual(self.retry(KeyError("x"))[2:], ("monitor", 1, 0))
+        self.assertEqual(self.retry(OSError(), retry_s=None)[2:], ("service", 1, 0))
 
     def test_measurement_error_of_static_item_is_reported(self):
         static = {**self.cfg, "ok_max_min": None, "warn_max_min": None}
