@@ -24,7 +24,7 @@ Usually the item's last update. With `"source": {"kind": "newest_asset"}`: creat
 
 **Forecast models** (ICON-CH1/-CH2, KENDA-CH1; `run_check`, scheduled check only):
 
-- A run counts as complete when its last forecast horizon (`last_horizon`, per UTC hour in `last_horizon_by_hour`, e.g. +45 h for ICON-CH1 03 UTC) has as many files as there are parameters.
+- A run counts as complete when its last forecast horizon (`last_horizon`, per UTC hour in `last_horizon_by_hour`, e.g. +45 h for ICON-CH1 03 UTC) has as many files as there are parameters. Files published twice (same parameter, control/perturbed) count once.
 - Within `complete_max_min` after the reference time, the newest run counts as still being published and the previous run is rated (ICON-CH1 180 min, 03 UTC 210, ICON-CH2 300, KENDA 195; provisional values).
 - An incomplete run turns an up-to-date dataset into `warn` (reason `run_incomplete`).
 - `status.json` contains `run_ref`, `run_files`, `run_files_expected`, `run_complete`.

@@ -549,6 +549,35 @@ class RunCompleteness(unittest.TestCase):
         self.assertEqual(row["run_ref"], "2026-11-30T06:00:00Z")
 
 
+class CountFiles(unittest.TestCase):
+    """Files of a model run at one horizon are counted once, even if published twice."""
+
+    @staticmethod
+    def item(variable, perturbed, suffix):
+        return {"id": f"{variable}-{perturbed}-{suffix}",
+                "properties": {"forecast:variable": variable, "forecast:perturbed": perturbed}}
+
+    def count(self, *pages):
+        import io
+        import json
+        answers = [io.BytesIO(json.dumps(
+            {"features": p, "links": [{"rel": "next", "body": {"cursor": str(i)}}] if i + 1 < len(pages) else []}
+        ).encode()) for i, p in enumerate(pages)]
+        with mock.patch.object(m.urllib.request, "urlopen", side_effect=answers):
+            return m.count_files("https://api", "c", t("2026-12-20T15:00"), "P0DT00H00M00S")
+
+    def test_control_and_perturbed_are_separate_files(self):
+        self.assertEqual(self.count([self.item("T_2M", False, "a"), self.item("T_2M", True, "b")]), 2)
+
+    def test_published_twice_counts_once(self):
+        first = [self.item(v, p, "a") for v in ("T_2M", "TOT_PREC") for p in (False, True)]
+        second = [self.item(v, p, "b") for v in ("T_2M", "TOT_PREC") for p in (False, True)]
+        self.assertEqual(self.count(first, second), 4)  # duplicates on another page
+
+    def test_items_without_parameter_count_individually(self):
+        self.assertEqual(self.count([{"id": "x", "properties": {}}, {"id": "y", "properties": {}}]), 2)
+
+
 class CorrectionUnknown(unittest.TestCase):
     def test_excluded_from_availability_and_counts(self):
         import tempfile

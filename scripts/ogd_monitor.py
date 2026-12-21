@@ -191,22 +191,27 @@ def select_run(runs, now, ok_max_min):
 
 
 def count_files(api, collection, ref, horizon):
-    """Number of items of a model run (reference time) at one forecast horizon (all parameters,
-    control and perturbed). Follows the paging of the search."""
+    """Number of files of a model run (reference time) at one forecast horizon: distinct pairs of
+    parameter and control/perturbed. A file published twice (two items, e.g. horizon 0 of the ICON-CH1
+    run of 20 Dec 2026, 15 UTC) counts once. Follows the paging of the search."""
     query = {"collections": [collection], "forecast:reference_datetime": iso(ref),
              "forecast:horizon": horizon, "limit": 100}
-    n = 0
+    files = set()
     for _ in range(20):
         req = urllib.request.Request(api.rstrip("/") + "/search", data=json.dumps(query).encode(),
                                      headers={**UA, "Content-Type": "application/json"})
         with urllib.request.urlopen(req, timeout=TIMEOUT_S) as r:
             page = json.load(r)
-        n += len(page.get("features", []))
+        for f in page.get("features", []):
+            p = f.get("properties", {})
+            variable = p.get("forecast:variable")
+            # without a parameter name the item cannot be matched with others: count it on its own
+            files.add((variable, p.get("forecast:perturbed")) if variable else f.get("id"))
         nxt = next((l for l in page.get("links", []) if l.get("rel") == "next"), None)
         if not nxt or not page.get("features"):
             break
         query = {**query, **nxt.get("body", {})}
-    return n
+    return len(files)
 
 
 def run_completeness(api, item_cfg, newest_ref, now, count=None):

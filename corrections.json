@@ -3098,6 +3098,13 @@
     "value_min": null
    },
    "reason": "single check without any item with files while a run was being written to the catalogue; the checks before and after were up to date; not a confirmed outage (look further back and ask again added on 1 Dec 2026)"
+  },
+  {
+   "key": "forecasting-icon-ch1",
+   "from": "2026-12-20T16:37:06Z",
+   "until": "2026-12-20T19:24:26Z",
+   "status": "ok",
+   "reason": "false alarm: horizon 0 of the 15 UTC run was published twice (400 instead of 200 items), so 400 files were expected at the last horizon; all runs were complete and on time (files published twice count once since 21 Dec 2026)"
   }
  ]
 }
