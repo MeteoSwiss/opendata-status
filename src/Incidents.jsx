@@ -33,19 +33,24 @@ function describeBackfill(b, t) {
   return text.charAt(0).toUpperCase() + text.slice(1) + '.';
 }
 
+// Period of an incident or of one of its datasets: when the data were due and there again, where known
+// (data_from, data_until), else the first failed and the first good check
+export const shownStart = (x) => x.data_from || x.start;
+export const shownEnd = (x) => (x.end === null ? null : x.data_until || x.end);
+
 // Affected datasets of an incident. If they did not all end at the same time, each one says until
 // when it failed or that it is still failing, the ongoing ones first: otherwise an incident kept open
 // by one dataset reads as if all were still affected (17 Dec 2026: ICON-CH1-EPS, recovered after 3 h,
 // listed under an incident kept open by the satellite-based climate analyses).
 function affected(x, byKey, name, t) {
   const label = (d) => (byKey[d.key] ? name(byKey[d.key].c) : d.key);
-  const ends = new Set(x.datasets.map((d) => d.end));
+  const ends = new Set(x.datasets.map(shownEnd));
   if (x.datasets.length < 2 || ends.size < 2) return x.datasets.map(label).join(', ');
   const day = (v) => new Date(v).toLocaleDateString('en-CA', {timeZone: 'UTC'});
-  const until = (v) => fmtSpanTz(v, null, t, day(v) !== day(x.start), true);
+  const until = (v) => fmtSpanTz(v, null, t, day(v) !== day(shownStart(x)), true);
   return [...x.datasets]
     .sort((a, b) => (b.end === null) - (a.end === null))
-    .map((d) => `${label(d)} (${d.end === null ? t.ongoing : t.recovered(until(d.end))})`)
+    .map((d) => `${label(d)} (${d.end === null ? t.ongoing : t.recovered(until(shownEnd(d)))})`)
     .join(', ');
 }
 
@@ -61,13 +66,13 @@ function noteText(text, locale) {
 // ended within RECENT_MS) relative («vor 3 Stunden · 17:25–18:16 UTC (18:25–19:16 MEZ)»), older ones
 // with the date. The full time is always in the tooltip.
 export function IncidentWhen({x, t, now}) {
-  const start = new Date(x.start);
-  const end = x.end ? new Date(x.end) : null;
+  const start = new Date(shownStart(x));
+  const end = x.end ? new Date(shownEnd(x)) : null;
   const full = fmtSpanTz(start, end, t, true);
   let text = full;
   if (x.ongoing) text = `${capitalize(t.sinceFor(fmtAge((now - start) / 60e3, t)))} · ${fmtSpanTz(start, null, t, now - start >= RECENT_MS)} – ${t.ongoing}`;
   else if (end && now - end < RECENT_MS) text = `${capitalize(fmtRel(start, now, t))} · ${fmtSpanTz(start, end, t, false)}`;
-  return <time className={styles.incWhen} dateTime={x.start} title={x.ongoing ? `${full} – ${t.ongoing}` : full}>{text}</time>;
+  return <time className={styles.incWhen} dateTime={shownStart(x)} title={x.ongoing ? `${full} – ${t.ongoing}` : full}>{text}</time>;
 }
 
 // One incident: when, severity, affected datasets, likely layer, reasons, and what came late afterwards
@@ -89,7 +94,7 @@ export function IncidentItem({x, byKey, name, t, locale, now, target}) {
         {affected(x, byKey, name, t)}
       </p>
       <p className={styles.statLine}>{segments([
-        `${t.duration} ${fmtAge(x.duration_min, t)}${x.ongoing ? ` (${t.ongoing})` : ''}`,
+        `${t.duration} ${fmtAge(x.data_duration_min ?? x.duration_min, t)}${x.ongoing ? ` (${t.ongoing})` : ''}`,
         `${t.layerLabel}${t.layers[x.layer]}${x.hosts ? ` (${x.hosts.join(', ')})` : ''}`,
         reasons.length ? reasons.map((r) => t.reasons[r] || r).join(', ')
           : x.datasets.some((d) => d.backfill) ? null : t.reasons.unknown,

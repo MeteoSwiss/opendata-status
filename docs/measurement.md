@@ -34,7 +34,7 @@ Usually the item's last update. With `"source": {"kind": "newest_asset"}`: creat
 - **Reference time**: from the file name (radar, local forecasts) or the newest `reference_timestamp` in a station's `*_now.csv` (single stations, pollen).
 - **One entry per product**: collections with several products (radar precipitation RZC/TZC/CPC, radar hail BZC/MZC) get one entry per file name prefix, so that a delay of one product is not hidden by another.
 - **Availability**: `created` / `updated` time of the file on the STAC API. HTTP `Last-Modified` is only a fallback, as some files are rewritten without new data.
-- `"complete_run": true` – latency until the *last* file of a model run is available.
+- `"complete_run": true` – latency until the *last* file of a model run is available. A run with missing files counts as delayed at most, not as down, until the next run is missing too.
 - `"aggregate": "median"` – latency of the median station among all current stations (pollen).
 - If no new data arrive (reference time older than interval + limit), the dataset counts as down.
 
@@ -73,4 +73,4 @@ Paused datasets are still measured and shown in grey, but do not count towards g
 | File | Purpose |
 |:--|:--|
 | [`corrections.json`](../corrections.json) | Fixes history entries that were measured wrongly. Status `unknown` excludes a check from availability, incidents and key figures (e.g. start-up checks of radar hail on 10 Nov 2026). Entries older than 35 days can be removed. |
-| [`incident-notes.json`](../incident-notes.json) | Hand-written notes per incident and dataset (e.g. known cause), per language. Shown under the incident. Keyed by incident id (`#incident-<id>`) and dataset key; removable after 30 days. |
+| [`incident-notes.json`](../incident-notes.json) | Hand-written notes per incident and dataset (e.g. known cause), per language. Shown under the incident. Keyed by incident id (`#incident-<id>`) and dataset key. Optional `from` and `until` (UTC): when the data were due and there again, for incidents where the monitor could not record it. Entries stay, because they are also applied to archived incidents. |

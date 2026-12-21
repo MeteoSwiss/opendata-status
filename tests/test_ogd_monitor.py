@@ -408,6 +408,74 @@ class AssessBackfill(unittest.TestCase):
         self.assertNotIn("backfill", inc["datasets"][0])
 
 
+class DataPeriod(unittest.TestCase):
+    """Period of an incident from when the data were due and there again (data_from, data_until)."""
+    LF = {"key": "lf", "collection": "c", "metric": "latency", "ok_max_min": 15, "warn_max_min": 45, "interval_min": 60,
+          "source": {"kind": "asset_name", "prefix": "vnut12", "time": "yyyymmddhhmm", "complete_run": True}}
+
+    def assess(self, runs, start, end, days=("20261217",)):
+        assets = {f"vnut12.lssw.20261217{hh}00.p{i}.csv": {"created": f"2026-12-17T{c}:00Z"}
+                  for hh, n, c in runs for i in range(n)}
+        with mock.patch.object(m, "get_item", side_effect=lambda a, c, i: {"assets": assets} if i[:8] in days else None):
+            return m.assess_backfill("api", self.LF, {"start": f"2026-12-17T{start}:00Z", "end": f"2026-12-17T{end}:00Z"}, {})
+
+    def test_late_run_already_there_at_the_first_check(self):  # 17 Dec 2026, 17 UTC
+        b = self.assess([("16", 3, "16:04"), ("17", 3, "17:27"), ("18", 3, "18:04")], "17:38", "18:13")
+        self.assertEqual((b["from"], b["until"], b["late"]),
+                         ("2026-12-17T17:15:00Z", "2026-12-17T17:27:00Z", ["2026-12-17T17:00:00Z"]))
+
+    def test_incomplete_run_lasts_until_the_next_complete_one(self):
+        b = self.assess([("16", 3, "16:04"), ("17", 2, "17:04"), ("18", 3, "18:04")], "17:25", "18:16")
+        self.assertEqual((b["from"], b["until"]), ("2026-12-17T17:15:00Z", "2026-12-17T18:04:00Z"))
+
+    def test_not_assessed_once_items_are_deleted(self):
+        self.assertIsNone(self.assess([("16", 3, "16:04")], "17:25", "18:16", days=()))
+
+    def test_backfill_is_kept_after_deletion(self):
+        incs = [{"datasets": [{"key": "lf", "start": "s"}, {"key": "lf", "start": "x"}, {"key": "r", "start": "s", "backfill": {"new": 1}}]}]
+        m.keep_backfill(incs, {("lf", "s"): {"late": [1]}, ("r", "s"): {"old": 1}})
+        self.assertEqual([d.get("backfill") for d in incs[0]["datasets"]], [{"late": [1]}, None, {"new": 1}])
+
+    def test_period_is_kept_for_archived_incidents(self):
+        inc = {"id": "i", "datasets": [{"key": "a", "start": "s"}]}
+        old = {"id": "i", "data_from": "f", "data_until": "u", "data_duration_min": 1, "datasets": [{"key": "a", "start": "s", "data_from": "f"}]}
+        m.keep_periods([inc, {"id": "new", "datasets": []}], {"i": old})
+        self.assertEqual(inc, old)
+
+    def built(self, cfg, rows):
+        incs = m.build_incidents({"items": [cfg]}, rows, t("2026-12-17T20:00"))["incidents"]
+        m.set_periods(incs, t("2026-12-17T20:00"))
+        return incs[0]
+
+    def test_from_the_checks_latency(self):
+        late = {**row("lf", "2026-12-17T17:53:00Z", "bad", "late"), "ref": "2026-12-17T17:00:00Z", "value_min": 50}
+        inc = self.built(self.LF, [late, row("lf", "2026-12-17T18:13:00Z", "ok")])
+        self.assertEqual((inc["data_from"], inc["data_until"], inc["data_duration_min"]),
+                         ("2026-12-17T17:15:00Z", "2026-12-17T17:50:00Z", 35.0))
+        self.assertEqual((inc["start"], inc["end"]), ("2026-12-17T17:53:00Z", "2026-12-17T18:13:00Z"))
+
+    def test_from_the_checks_age(self):
+        cfg = {"key": "smn", "metric": "age", "ok_max_min": 20, "warn_max_min": 60}
+        inc = self.built(cfg, [{**row("smn", "2026-12-17T13:14:00Z", "bad", "no_new_data"), "value_min": 76.0},
+                               {**row("smn", "2026-12-17T13:39:00Z", "ok"), "value_min": 2.0}])
+        self.assertEqual((inc["data_from"], inc["data_until"]), ("2026-12-17T12:18:00Z", "2026-12-17T13:37:00Z"))
+
+    def test_unknown_period_leaves_the_checks(self):
+        inc = self.built({"key": "a", "metric": "age", "ok_max_min": 20},
+                         [{**row("a", "2026-12-17T13:14:00Z", "bad", "check_failed"), "value_min": None},
+                          {**row("a", "2026-12-17T13:29:00Z", "ok"), "value_min": None}])
+        self.assertNotIn("data_from", inc)
+
+    def test_times_by_hand_come_first(self):
+        inc = {"start": "2026-12-17T17:38:00Z", "end": "2026-12-17T18:13:00Z", "ongoing": False, "datasets": [
+            {"key": "lf", "start": "2026-12-17T17:38:00Z", "end": "2026-12-17T18:13:00Z", "period": {"from": "2026-12-17T17:20:00Z"},
+             "by_hand": {"from": "2026-12-17T17:15:00Z", "until": "2026-12-17T17:27:00Z"}}]}
+        m.set_periods([inc], t("2026-12-17T20:00"))
+        self.assertEqual((inc["data_from"], inc["data_until"], inc["data_duration_min"]),
+                         ("2026-12-17T17:15:00Z", "2026-12-17T17:27:00Z", 12.0))
+        self.assertEqual(set(inc["datasets"][0]), {"key", "start", "end", "data_from", "data_until"})
+
+
 class ApplyCorrections(unittest.TestCase):
     def test_fix_and_recount(self):
         cfg = {"items": [{"key": "a", "realtime": True}, {"key": "b"}]}

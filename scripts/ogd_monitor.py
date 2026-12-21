@@ -408,8 +408,10 @@ def assess_backfill(api, c, episode, cache):
 
     Only for datasets whose file names carry their reference time (radar images, local forecast
     runs); config `backfill` names prefix, time format and interval where `source` does not.
-    Expected are all reference times after the last one available at the start of the episode
-    that should have been available (reference time + target) by its end."""
+    Expected are all reference times after the last one delivered on time before the episode began,
+    that should have been available (reference time + target) by its end. `from` and `until`: when the
+    first data affected were due, and when current data were there again. None if the items of the
+    episode are no longer (or just not) on the STAC API; see keep_backfill."""
     spec = c.get("backfill") or (c["source"] if c.get("source", {}).get("kind") == "asset_name" else None)
     if not spec or not episode.get("end"):
         return None
@@ -425,6 +427,8 @@ def assess_backfill(api, c, episode, cache):
                 cache[key] = get_item(api, c["collection"], day.strftime("%Y%m%d") + "-ch")
             except Exception:
                 cache[key] = None
+        if cache[key] is None and day >= start.date():
+            return None  # e.g. deleted: an assessment with part of the data would be wrong
         for name, a in ((cache[key] or {}).get("assets") or {}).items():
             ref = ref_time_from_name(name, spec)
             created = a.get("created") or a.get("updated")
@@ -434,8 +438,12 @@ def assess_backfill(api, c, episode, cache):
     if not refs:  # items of that time no longer on the STAC API
         return None
     full = max(len(cs) for cs in refs.values()) if spec.get("complete_run") else 1
-    # last data that were complete before the episode began; the gap starts after them
-    before = [r for r, cs in refs.items() if len(cs) >= full and (max(cs) if spec.get("complete_run") else min(cs)) <= start]
+    # a run is there with its last file; an image with its first copy
+    delivered = lambda r: max(refs[r]) if spec.get("complete_run") else min(refs[r])
+    # last data delivered completely and on time before the episode began; the gap starts after them
+    # (a late run can already be there when the first check notices it)
+    before = [r for r, cs in refs.items() if len(cs) >= full and delivered(r) <= start
+              and minutes(delivered(r), r) <= target]
     if not before:
         return None
     late, missing, incomplete, on_time, worst = [], [], [], 0, 0.0
@@ -447,17 +455,99 @@ def assess_backfill(api, c, episode, cache):
         elif len(cs) < full:
             incomplete.append({"ref": iso(r), "files": len(cs)})
         else:
-            # a run is there with its last file; an image with its first copy
-            delay = minutes(max(cs) if spec.get("complete_run") else min(cs), r)
+            delay = minutes(delivered(r), r)
             if delay > target:
                 late.append(iso(r))
                 worst = max(worst, delay)
             else:
                 on_time += 1
         r += step
-    return {"unit": spec.get("unit") or ("run" if spec.get("complete_run") else "image"), "files_expected": full,
+    failed = [parse_iso(x) for x in late + missing + [i["ref"] for i in incomplete]]
+    period = {}
+    if failed:
+        # data that never came (completely) are replaced by the next complete ones
+        lost = [parse_iso(x) for x in missing + [i["ref"] for i in incomplete]]
+        following = [x for x in refs if lost and x > max(lost) and len(refs[x]) >= full]
+        there = [delivered(parse_iso(x)) for x in late] + ([delivered(min(following)) if following else end] if lost else [])
+        period = {"from": iso(min(failed) + dt.timedelta(minutes=target)), "until": iso(min(max(there), end))}
+    return {**period, "unit": spec.get("unit") or ("run" if spec.get("complete_run") else "image"), "files_expected": full,
             "interval_min": int(step.total_seconds() // 60), "late": late, "missing": missing,
             "incomplete": incomplete, "on_time": on_time, "max_delay_min": worst, "assessed": iso(dt.datetime.now(UTC))}
+
+
+def keep_backfill(incidents, previous):
+    """Source files are deleted after some days (local forecasts 3, radar 14), after which the gap can no
+    longer be assessed: take over the assessment of the previous check ({(dataset, start): backfill})."""
+    for inc in incidents:
+        for d in inc["datasets"]:
+            old = previous.get((d["key"], d["start"]))
+            if old and not d.get("backfill"):
+                d["backfill"] = old
+
+
+PERIOD_FIELDS = ("data_from", "data_until", "data_duration_min")
+
+
+def keep_periods(archived, previous):
+    """Incidents archived without their period (November 2026) keep the one of the previous check.
+    previous: {incident id: incident}."""
+    for inc in archived:
+        old = previous.get(inc["id"])
+        if not old or "data_from" in inc:
+            continue
+        inc.update({k: old[k] for k in PERIOD_FIELDS if k in old})
+        by_key = {(d["key"], d["start"]): d for d in old["datasets"]}
+        for d in inc["datasets"]:
+            o = by_key.get((d["key"], d["start"]), {})
+            d.update({k: o[k] for k in PERIOD_FIELDS if k in o})
+
+
+def episode_period(c, rows, end_row):
+    """(from, until) of an episode according to the data instead of the checks, where the checks tell:
+    from = when the missing data were due, until = when current data were there again. None where unknown
+    (e.g. failed requests, checks before 21 Dec 2026 without `ref`)."""
+    first, last = rows[0], rows[-1]
+    okm = dt.timedelta(minutes=c.get("ok_max_min") or 0)
+    value = lambda r: r.get("value_min")
+    ago = lambda r: parse_iso(r["checked"]) - dt.timedelta(minutes=value(r))
+    if c.get("metric") == "age":
+        start = until = None
+        if value(first) is not None and value(first) > c["ok_max_min"] and not c.get("season"):
+            start = ago(first) + okm
+        # after an incomplete run, the age says nothing about when a complete one was there
+        if end_row and value(end_row) is not None and last.get("reason") != "run_incomplete":
+            until = max(ago(end_row), parse_iso(last["checked"]))
+        return start, until
+    if c.get("metric") != "latency" or not first.get("ref"):
+        return None, None
+    step = dt.timedelta(minutes=c["interval_min"])
+    stalled = lambda r: r.get("reason") == "no_new_data"
+    start = parse_iso(first["ref"]) + (step if stalled(first) else dt.timedelta(0)) + okm
+    until = None
+    # the late data were there at the last failed check, and the next ones were not due yet
+    if end_row and last.get("ref") and last.get("reason") == "late" and value(last) is not None \
+            and parse_iso(last["checked"]) <= parse_iso(last["ref"]) + step + okm:
+        until = parse_iso(last["ref"]) + dt.timedelta(minutes=value(last))
+    return start, until
+
+
+def set_periods(incidents, now):
+    """data_from, data_until and data_duration_min of incidents: the period in which current data were
+    missing. Per dataset from its backfill (exact) or else from the checks (episode_period); times given
+    by hand in incident-notes.json come first. Without either, start and end of the checks count."""
+    for inc in incidents:
+        for d in inc["datasets"]:
+            known = {**d.pop("period", {}), **{k: v for k, v in (d.get("backfill") or {}).items() if k in ("from", "until")},
+                     **d.pop("by_hand", {})}
+            a, b = known.get("from"), known.get("until")
+            if (a or b) and (not d["end"] or parse_iso(a or d["start"]) < parse_iso(b or d["end"])):
+                d.update({**({"data_from": a} if a else {}), **({"data_until": b} if b and d["end"] else {})})
+        if not any("data_from" in d or "data_until" in d for d in inc["datasets"]):
+            continue
+        a = min(d.get("data_from") or d["start"] for d in inc["datasets"])
+        b = None if inc["ongoing"] else max(d.get("data_until") or d["end"] for d in inc["datasets"])
+        inc.update({"data_from": a, "data_until": b,
+                    "data_duration_min": minutes(parse_iso(b) if b else now, parse_iso(a))})
 
 
 def build_incidents(cfg, history_items, now, join_min=60, api=None):
@@ -470,6 +560,7 @@ def build_incidents(cfg, history_items, now, join_min=60, api=None):
     only downloads from one storage host, nearly all datasets (STAC API), several datasets (data
     delivery) or a single dataset."""
     rated = {c["key"] for c in cfg["items"] if c.get("ok_max_min") is not None}
+    cfg_by_key = {c["key"]: c for c in cfg["items"]}
     by_key = {}
     for r in sorted(history_items, key=lambda r: r["checked"]):
         if r["key"] in rated:
@@ -481,8 +572,9 @@ def build_incidents(cfg, history_items, now, join_min=60, api=None):
             if r["status"] in ("warn", "bad"):
                 if cur is None:
                     cur = {"key": key, "start": r["checked"], "end": None, "severity": "warn", "checks": 0,
-                           "reasons": [], "details": []}
+                           "reasons": [], "details": [], "rows": []}
                 cur["checks"] += 1
+                cur["rows"].append(r)
                 cur["last_seen"] = r["checked"]
                 if r["status"] == "bad":
                     cur["severity"] = "bad"
@@ -492,13 +584,16 @@ def build_incidents(cfg, history_items, now, join_min=60, api=None):
                     cur["details"].append(r["detail"])
             elif cur is not None:
                 cur["end"] = r["checked"]
+                cur["end_row"] = r if r["status"] == "ok" else None
                 episodes.append(cur)
                 cur = None
         if cur is not None:
             episodes.append(cur)
     episodes = [e for e in episodes if e["severity"] == "bad" or e["checks"] >= 2]
+    for e in episodes:
+        a, b = episode_period(cfg_by_key[e["key"]], e["rows"], e.get("end_row"))
+        e["period"] = {**({"from": iso(a)} if a else {}), **({"until": iso(b)} if b else {})}
     if api:
-        cfg_by_key = {c["key"]: c for c in cfg["items"]}
         cache = {}
         for e in episodes:
             try:
@@ -543,6 +638,7 @@ def build_incidents(cfg, history_items, now, join_min=60, api=None):
             "layer": layer,
             **({"hosts": hosts} if layer == "storage" else {}),
             "datasets": [{**{k: e[k] for k in ("key", "start", "end", "severity", "checks", "reasons", "details")},
+                          **({"period": e["period"]} if e["period"] else {}),
                           **({"backfill": e["backfill"]} if e.get("backfill") else {})} for e in ds],
         })
     return {"generated": iso(now), "check_interval_min": 15, "incidents": sorted(out, key=lambda i: i["start"], reverse=True)}
@@ -678,8 +774,9 @@ def pause_end(item_cfg, now):
     return None
 
 
-def classify(item_cfg, now, updated=None, ref=None, available=None):
+def classify(item_cfg, now, updated=None, ref=None, available=None, run=None):
     """Return (status, measured minutes). status: ok, warn, bad, pause, static.
+    An incomplete run (run["complete"] false) counts as delayed at most: most of its files are there.
     Same rules as classify in src/rules.mjs; shared test cases in tests/cases.json."""
     okm, warnm = item_cfg["ok_max_min"], item_cfg["warn_max_min"]
     if okm is None:
@@ -700,6 +797,8 @@ def classify(item_cfg, now, updated=None, ref=None, available=None):
     lat = max(0.0, minutes(available, ref))
     if minutes(now, ref) > item_cfg["interval_min"] + warnm:
         return "bad", lat  # no new data
+    if run and not run["complete"] and lat > okm:
+        return "warn", lat
     return ("ok" if lat <= okm else "warn" if lat <= warnm else "bad"), lat
 
 
@@ -708,17 +807,21 @@ def apply_incident_notes(path, incidents):
 
     incident-notes.json lists entries {incident, key, text}: `incident` is the incident id
     (also the deep link #incident-<id>), `key` the dataset, `text` the note per language
-    (de/fr/it/en; missing languages fall back to en). Notes of incidents no longer in the list
-    have no effect, so the file can be emptied once they have left it."""
+    (de/fr/it/en; missing languages fall back to en). Optional `from` and `until`: when the data were due
+    and there again, where the monitor could not record it (see set_periods). Also applied
+    to archived incidents, so the entries stay in the file."""
     if not path or not os.path.exists(path):
         return
     data = load(path)
-    notes = {(n["incident"], n["key"]): n["text"] for n in (data.get("items", []) if isinstance(data, dict) else [])}
+    notes = {(n["incident"], n["key"]): n for n in (data.get("items", []) if isinstance(data, dict) else [])}
     for inc in incidents:
         for d in inc["datasets"]:
-            text = notes.get((inc["id"], d["key"]))
-            if text:
-                d["note"] = text
+            n = notes.get((inc["id"], d["key"]), {})
+            if n.get("text"):
+                d["note"] = n["text"]
+            times = {k: n[k] for k in ("from", "until") if n.get(k)}
+            if times:
+                d["by_hand"] = times
 
 
 def apply_corrections(cfg, path, history, history_items):
@@ -1281,7 +1384,7 @@ def check_item(api, c, now, retry_s=None):
                "updated": None, "ref_time": None, "available": None, "value_min": None, "status": "unknown",
                "checked": iso(now), "reason": "monitor_error", "detail": error}
         return row, error, origin
-    status, value = classify(c, now, updated, ref, available)
+    status, value = classify(c, now, updated, ref, available, run)
     # forecast models: up to date, but the model run has gaps (parameters missing at its last horizon)
     if c["metric"] == "age" and run and not run["complete"] and status == "ok":
         status = "warn"
@@ -1350,6 +1453,8 @@ def main():
         if status == "static":
             continue
         items.append({"checked": checked, "key": c["key"], "status": status, "value_min": row["value_min"],
+                      # reference time of a failed latency check: tells when the data were due
+                      **({"ref": row["ref_time"]} if status in ("warn", "bad") and row.get("ref_time") else {}),
                       **({"reason": row["reason"]} if row.get("reason") else {}),
                       **({"detail": row["detail"]} if row.get("detail") else {})})
         if status in ("pause", "unknown"):
@@ -1386,8 +1491,16 @@ def main():
             json.dump(data, f, ensure_ascii=False, **({"separators": (",", ":")} if compact else {"indent": 1}))
 
     incidents = build_incidents(cfg, history_items, now, api=api)
-    apply_incident_notes(os.path.join(os.path.dirname(os.path.abspath(args.config)), "incident-notes.json"),
-                         incidents["incidents"])
+    known, previous = {}, {}
+    for name in ("incidents_history.json", "incidents.json"):
+        doc = load(os.path.join(args.data, name))
+        for x in doc.get("incidents", []) if isinstance(doc, dict) else []:
+            previous.setdefault(x["id"], x)
+            known.update({(d["key"], d["start"]): d["backfill"] for d in x["datasets"] if d.get("backfill")})
+    keep_backfill(incidents["incidents"], known)
+    notes = os.path.join(os.path.dirname(os.path.abspath(args.config)), "incident-notes.json")
+    apply_incident_notes(notes, incidents["incidents"])
+    set_periods(incidents["incidents"], now)
     avail = availability(cfg, history_items, incidents["incidents"], now)
     for row in rows:
         if row["key"] in avail:
@@ -1426,9 +1539,14 @@ def main():
     dump("history_items.json", history_items, compact=True)
     # day view (30 and 90 days) and incident history: also from the archived months
     dump("daily.json", daily_summary(history_items, now, archive_dir=args.archive), compact=True)
+    all_incidents = incident_history(args.archive, incidents["incidents"], history_items)
+    # incidents that come from the archive get notes and times written after they were archived
+    archived = [x for x in all_incidents if not any(x is y for y in incidents["incidents"])]
+    keep_periods(archived, previous)
+    apply_incident_notes(notes, archived)
+    set_periods([x for x in archived if any("by_hand" in d for d in x["datasets"])], now)
     dump("incidents_history.json", {"generated": checked, "check_interval_min": incidents["check_interval_min"],
-                                    "incidents": with_cs(incident_history(args.archive, incidents["incidents"],
-                                                                          history_items))})
+                                    "incidents": with_cs(all_incidents)})
     print(f"{checked}: real-time up to date {counts['realtime_ok']}/{counts['realtime_total']}, "
           f"monitored {counts['monitored_ok']}/{counts['monitored_total']}")
     for r in rows:

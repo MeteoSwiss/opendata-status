@@ -32,7 +32,7 @@ class SharedCases(unittest.TestCase):
         for c in CASES["classify"]:
             with self.subTest(c["name"]):
                 status, value = m.classify(item(c["item"]), t(c["now"]), t(c.get("updated")),
-                                           t(c.get("ref")), t(c.get("available")))
+                                           t(c.get("ref")), t(c.get("available")), c.get("run"))
                 self.assertEqual(status, c["expect"]["status"])
                 if c["expect"]["value"] is None:
                     self.assertIsNone(value)

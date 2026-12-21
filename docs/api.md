@@ -60,13 +60,14 @@ Also in `data/services.json` (`{checked, services}`).
 
 | Field | Content |
 |:--|:--|
-| `start`, `end`, `duration_min` | `end` is `null` while `ongoing` |
+| `start`, `end`, `duration_min` | First failed check and first good check; `end` is `null` while `ongoing` |
+| `data_from`, `data_until`, `data_duration_min` | Period shown on the page: when the first missing data were due (reference time or last update + target) and when current data were there again. Also per dataset. Absent where unknown; then `start` and `end` count |
 | `severity` | `warn` or `bad` |
 | `component_status` | `degradedPerformance` (delayed), `partialOutage` (down), `majorOutage` (down, layer `catalog`) |
 | `layer` | Likely layer: `dataset`, `delivery`, `storage` (with `hosts`), `catalog` – derived from what failed, not a confirmed cause |
 | per dataset | `start`, `end`, `checks`, `reasons`, `details` (e.g. HTTP status, host) |
 | `note` | Hand-written note from `incident-notes.json` |
-| `backfill` | After recovery: which data of the gap arrived late (`late`, `max_delay_min`), incomplete or still `missing` – radar images and local forecasts |
+| `backfill` | After recovery: which data of the gap arrived late (`late`, `max_delay_min`), incomplete or still `missing` – radar images and local forecasts. Kept after the source files have been deleted (local forecasts after 3 days, radar after 14) |
 
 **Reasons:** `no_new_data`, `late`, `run_incomplete`, `download_failed`, `no_data`, `check_failed` (error of the STAC API or a file host; recorded since 24 Nov 2026). Checks with `monitor_error` (status `unknown`) are not part of incidents.
 

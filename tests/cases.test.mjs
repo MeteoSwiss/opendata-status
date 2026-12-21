@@ -18,7 +18,7 @@ const iso = (d) => (d ? d.toISOString().replace(/\.\d{3}Z$/, 'Z') : null);
 test('classify', async (tc) => {
   for (const c of CASES.classify) {
     await tc.test(c.name, () => {
-      const r = classify(item(c.item), t(c.now), {updated: t(c.updated), ref: t(c.ref), available: t(c.available)});
+      const r = classify(item(c.item), t(c.now), {updated: t(c.updated), ref: t(c.ref), available: t(c.available), run: c.run});
       assert.equal(r.cls, c.expect.status);
       if (c.expect.value === null) assert.equal(r.value, null);
       else assert.ok(Math.abs(r.value - c.expect.value) <= 0.1, `value ${r.value}, expected ${c.expect.value}`);
