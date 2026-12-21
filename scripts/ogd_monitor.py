@@ -1243,17 +1243,36 @@ def newest_access(api, c, ref):
     return None
 
 
-def check_item(api, c, now):
+# A failed measurement is repeated once after RETRY_S seconds: a single failed request is not an outage
+# (false alarms on 18 and 20 Dec 2026). After MAX_FAILED_RETRIES datasets that failed twice the STAC API
+# itself is down; no more repeats then, so that the check stays within the time limit of the workflow.
+RETRY_S = 10
+MAX_FAILED_RETRIES = 2
+
+
+def error_name(e):
+    """Short name of an error for `detail`, with the status code of HTTP errors («HTTP 503»)."""
+    return f"HTTP {e.code}" if isinstance(e, urllib.error.HTTPError) else type(e).__name__
+
+
+def check_item(api, c, now, retry_s=None):
     """One check of one configured item: measure, rate, test the download and give the reason of a
     failure. Returns (row of status.json, name of the measurement error or None, its origin: "service",
     "monitor" or None). An error of the monitor itself makes the check "unknown" (reason monitor_error);
-    an error of the STAC API makes it down (reason check_failed)."""
+    an error of the STAC API makes it down (reason check_failed), with `retry_s` only if the
+    measurement fails again after that many seconds."""
     m, error, origin = {}, None, None
-    try:
-        m = measure_item(api, c, now)
-    except Exception as e:  # network or format error for this item
-        print(f"warning: {c['key']}: {e}", file=sys.stderr)
-        error, origin = type(e).__name__, error_origin(e)
+    for attempt in range(1 if retry_s is None else 2):
+        try:
+            m, error, origin = measure_item(api, c, now), None, None
+            break
+        except Exception as e:  # network or format error for this item
+            print(f"warning: {c['key']}: {e}", file=sys.stderr)
+            error, origin = error_name(e), error_origin(e)
+        if origin != "service":
+            break
+        if attempt == 0 and retry_s:
+            time.sleep(retry_s)
     updated, ref, available = m.get("updated"), m.get("ref"), m.get("available")
     run, coverage, model_run = m.get("run"), m.get("coverage"), m.get("model_run")
     if origin == "monitor" and c.get("ok_max_min") is not None:
@@ -1319,10 +1338,12 @@ def main():
     now = dt.datetime.now(UTC).replace(microsecond=0)
     checked = iso(now)
 
-    rows, items, failures = [], [], 0
+    rows, items, failures, failed_retries = [], [], 0, 0
     counts = {"realtime_total": 0, "realtime_ok": 0, "monitored_total": 0, "monitored_ok": 0}
     for c in cfg["items"]:
-        row, error, _origin = check_item(api, c, now)
+        repeat = failed_retries < MAX_FAILED_RETRIES
+        row, error, origin = check_item(api, c, now, retry_s=RETRY_S if repeat else None)
+        failed_retries += repeat and origin == "service"
         rows.append(row)
         failures += bool(error)
         status = row["status"]

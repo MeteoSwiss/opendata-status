@@ -44,7 +44,7 @@ On every scheduled check, the newest file of each dataset is requested (first ki
 
 ## Errors of the check
 
-An error of the STAC API or a file host (no answer, HTTP error, invalid JSON) makes the dataset down (reason `check_failed`). An error of the monitor itself (e.g. unexpected format) makes the check `unknown` (reason `monitor_error`): it says nothing about the data, so its time does not count.
+An error of the STAC API or a file host (no answer, HTTP error, invalid JSON) makes the dataset down (reason `check_failed`, `detail` e.g. `HTTP 503`), but only if the measurement fails again when repeated after 10 seconds: a single failed request is not an outage. Once two datasets have failed twice in a check, the others are no longer repeated (the STAC API is down). An error of the monitor itself (e.g. unexpected format) makes the check `unknown` (reason `monitor_error`): it says nothing about the data, so its time does not count.
 
 ## Services
 
