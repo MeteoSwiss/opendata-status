@@ -170,12 +170,12 @@
    "days": 30,
    "since": "2026-11-10T16:01:34Z",
    "observed_h": 485.0,
-   "available_pct": 99.23,
+   "available_pct": 99.27,
    "available_incl_delayed_pct": 99.55,
    "downtime_min": 129,
-   "delayed_min": 94,
+   "delayed_min": 83,
    "unknown_h": 2.9,
-   "incidents": 4
+   "incidents": 3
   },
   "obs": {
    "name": {
@@ -302,27 +302,6 @@
    "delayed_min": 0,
    "unknown_h": 5.2,
    "incidents": 0
-  },
-  "radar-derived-grid": {
-   "name": {
-    "en": "Spatial climate analyses: hail",
-    "de": "Räumliche Klimaanalysen: Hagel",
-    "fr": "Analyses climatologiques spatiales : grêle",
-    "it": "Analisi climatologiche spaziali: grandine"
-   },
-   "group": "C",
-   "collection": "ch.meteoschweiz.ogd-radar-derived-grid",
-   "realtime": false,
-   "show_availability": false,
-   "days": 30,
-   "since": "2026-11-10T10:50:09Z",
-   "observed_h": 488.0,
-   "available_pct": 98.41,
-   "available_incl_delayed_pct": 100.0,
-   "downtime_min": 0,
-   "delayed_min": 464,
-   "unknown_h": 5.2,
-   "incidents": 1
   },
   "radar-rzc": {
    "name": {
@@ -646,26 +625,6 @@
    ]
   },
   {
-   "id": "20261123T162711Z-pollen",
-   "start": "2026-11-23T16:27:11Z",
-   "end": "2026-11-23T16:38:07Z",
-   "ongoing": false,
-   "duration_min": 10.9,
-   "severity": "warn",
-   "layer": "dataset",
-   "datasets": [
-    {
-     "key": "pollen",
-     "start": "2026-11-23T16:27:11Z",
-     "end": "2026-11-23T16:38:07Z",
-     "severity": "warn",
-     "checks": 5,
-     "reasons": [],
-     "details": []
-    }
-   ]
-  },
-  {
    "id": "20261125T122114Z-smn",
    "start": "2026-11-25T12:21:14Z",
    "end": "2026-11-25T13:39:07Z",
@@ -867,28 +826,7 @@
      "details": []
     }
    ]
-  },
-  {
-   "id": "20261130T161621Z-radar-derived-grid",
-   "start": "2026-11-30T16:16:21Z",
-   "end": null,
-   "ongoing": true,
-   "duration_min": 513.7,
-   "severity": "warn",
-   "layer": "dataset",
-   "datasets": [
-    {
-     "key": "radar-derived-grid",
-     "start": "2026-11-30T16:16:21Z",
-     "end": null,
-     "severity": "warn",
-     "checks": 33,
-     "reasons": [
-      "no_new_data"
-     ],
-     "details": []
-    }
-   ]
   }
- ]
+ ],
+ "recomputed": true
 }
