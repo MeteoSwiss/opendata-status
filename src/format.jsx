@@ -7,6 +7,15 @@ const ZONE = 'Europe/Zurich';
 // a time counts as recent for this long: shown relative («3 hours ago») instead of with its date
 export const RECENT_MS = 24 * 3600e3;
 
+// Creating a date formatter is slow (toLocaleString does so on nearly every call), and the strips format
+// thousands of times: keep one formatter per language and options.
+const formatters = new Map();
+function formatter(locale, options) {
+  const key = `${locale}|${JSON.stringify(options)}`;
+  if (!formatters.has(key)) formatters.set(key, new Intl.DateTimeFormat(locale, options));
+  return formatters.get(key);
+}
+
 // ago: after «vor» (German dative: «vor 2 Tagen»)
 export function fmtAge(min, t, ago = false) {
   if (min === null || min === undefined || Number.isNaN(min)) return t.unit.noData;
@@ -24,7 +33,7 @@ export function fmtTime(date, t, withYear = false, tz = ZONE) {
   if (!date) return '–';
   const o = {timeZone: tz, day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit'};
   if (withYear) o.year = 'numeric';
-  return new Date(date).toLocaleString(t.intl, o);
+  return formatter(t.intl, o).format(new Date(date));
 }
 
 // Time span; on the same day the date only once: «27.11., 04:38–11:14»
@@ -41,17 +50,17 @@ export function fmtSec(ms, t) {
 }
 
 export function fmtClock(date, t, tz = ZONE) {
-  return new Date(date).toLocaleTimeString(t.intl, {timeZone: tz, hour: '2-digit', minute: '2-digit'});
+  return formatter(t.intl, {timeZone: tz, hour: '2-digit', minute: '2-digit'}).format(new Date(date));
 }
 
 // Short name of the local time zone at that time: «MEZ»/«MESZ», «CET»/«CEST», «UTC+1»/«UTC+2»
 export function zoneName(date, t) {
-  const p = new Intl.DateTimeFormat(t.intl, {timeZone: ZONE, timeZoneName: 'short'}).formatToParts(new Date(date));
+  const p = formatter(t.intl, {timeZone: ZONE, timeZoneName: 'short'}).formatToParts(new Date(date));
   const z = p.find((x) => x.type === 'timeZoneName');
   return z ? z.value : ZONE;
 }
 
-const dayIn = (d, tz) => new Date(d).toLocaleDateString('en-CA', {timeZone: tz});
+const dayIn = (d, tz) => formatter('en-CA', {timeZone: tz}).format(new Date(d));
 
 // time or span in one time zone; the date only with withDate or where the span crosses midnight
 function span(start, end, t, tz, withDate) {

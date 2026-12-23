@@ -38,6 +38,9 @@ const CHECK_MAX_MS = 60 * 60e3;
 const WAKE_AFTER_MS = 2 * 60e3;
 // and give the network this long to reconnect before querying
 const WAKE_DELAY_MS = 3e3;
+// The single checks are shown for the last 72 hours only; history_items.json holds 35 days (tens of
+// thousands of rows). Older rows are dropped on load: processing them on every update froze the page.
+const ITEMS_MAX_MS = 73 * 3600e3;
 const KNOWN = ['ok', 'warn', 'bad'];
 // time span of the overview: 72 hours (one bar per hour) or 30 / 90 days (one bar per day, UTC)
 const VIEWS = {'72h': 0, '30d': 30, '90d': 90};
@@ -273,7 +276,8 @@ export default function OgdMonitor({locale = 'en', dataUrl = DEFAULT_DATA_URL, r
         fetchJson(`${dataUrl}/daily.json`).catch(() => null),
         fetchJson(`${dataUrl}/incidents_history.json`).catch(() => null),
       ]);
-      setHistory({summary, items, latest, incidents: incidentsDoc ? incidentsDoc.incidents : null,
+      const itemsFrom = Date.now() - ITEMS_MAX_MS;
+      setHistory({summary, items: items.filter((p) => +new Date(p.checked) >= itemsFrom), latest, incidents: incidentsDoc ? incidentsDoc.incidents : null,
         services: servicesDoc ? servicesDoc.services : null, daily,
         incidentsAll: incHistDoc ? incHistDoc.incidents : null, loadedAt: new Date()});
     } catch {
@@ -599,7 +603,8 @@ export default function OgdMonitor({locale = 'en', dataUrl = DEFAULT_DATA_URL, r
                   </p>
                 )}
                 <div id={`group-${g}-list`} className={styles.groupList} hidden={!open}>
-                  {list.map(renderItem)}
+                  {/* closed groups are not rendered: their strips would be computed on every update */}
+                  {open && list.map(renderItem)}
                 </div>
               </div>
             );
