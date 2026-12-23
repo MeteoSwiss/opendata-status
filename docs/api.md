@@ -61,8 +61,8 @@ Also in `data/services.json` (`{checked, services}`).
 | Field | Content |
 |:--|:--|
 | `start`, `end`, `duration_min` | First failed check and first good check; `end` is `null` while `ongoing` |
-| `data_from`, `data_until`, `data_duration_min` | Period shown on the page: when the first missing data were due (reference time or last update + target) and when current data were there again. Also per dataset. Absent where unknown; then `start` and `end` count |
-| `severity` | `warn` or `bad` |
+| `data_from`, `data_until`, `data_duration_min` | Period shown on the page: when the first missing data were due (reference time or last update + target) and when current data were there again. Also per dataset. Absent where unknown; then `start` and `end` count. Where the first delivery after a gap is unknown, `data_until` is the newest delivery seen at the first good check (an upper bound). For checks before 21 Dec 2026, the reference time is inferred from the latency |
+| `severity` | `warn` or `bad`; also per dataset. The page names a dataset's severity where it is milder than the incident's |
 | `component_status` | `degradedPerformance` (delayed), `partialOutage` (down), `majorOutage` (down, layer `catalog`) |
 | `layer` | Likely layer: `dataset`, `delivery`, `storage` (with `hosts`), `catalog` – derived from what failed, not a confirmed cause |
 | per dataset | `start`, `end`, `checks`, `reasons`, `details` (e.g. HTTP status, host) |

@@ -45,12 +45,14 @@ export const shownEnd = (x) => (x.end === null ? null : x.data_until || x.end);
 function affected(x, byKey, name, t) {
   const label = (d) => (byKey[d.key] ? name(byKey[d.key].c) : d.key);
   const ends = new Set(x.datasets.map(shownEnd));
-  if (x.datasets.length < 2 || ends.size < 2) return x.datasets.map(label).join(', ');
+  // a dataset less severe than the incident (e.g. delayed in an outage of other datasets) says so
+  const milder = (d) => d.severity && d.severity !== x.severity;
+  if (x.datasets.length < 2 || (ends.size < 2 && !x.datasets.some(milder))) return x.datasets.map(label).join(', ');
   const day = (v) => new Date(v).toLocaleDateString('en-CA', {timeZone: 'UTC'});
   const until = (v) => fmtSpanTz(v, null, t, day(v) !== day(shownStart(x)), true);
   return [...x.datasets]
     .sort((a, b) => (b.end === null) - (a.end === null))
-    .map((d) => `${label(d)} (${d.end === null ? t.ongoing : t.recovered(until(shownEnd(d)))})`)
+    .map((d) => `${label(d)} (${milder(d) ? `${t.status[d.severity]}, ` : ''}${d.end === null ? t.ongoing : t.recovered(until(shownEnd(d)))})`)
     .join(', ');
 }
 

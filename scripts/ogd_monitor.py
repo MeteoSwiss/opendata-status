@@ -502,10 +502,14 @@ def keep_periods(archived, previous):
             d.update({k: o[k] for k in PERIOD_FIELDS if k in o})
 
 
-def episode_period(c, rows, end_row):
+def episode_period(c, rows, end_row, before=()):
     """(from, until) of an episode according to the data instead of the checks, where the checks tell:
     from = when the missing data were due, until = when current data were there again. None where unknown
-    (e.g. failed requests, checks before 21 Dec 2026 without `ref`)."""
+    (e.g. failed requests). Checks before 21 Dec 2026 have no `ref`: it is then taken as the newest
+    reference time that fits the latency: checked − latency, rounded down to the interval, at the first of
+    the checks (`before` included) that saw the same latency, i.e. the same data. Where the
+    first delivery after a gap is not known, until is the newest delivery at the first good check
+    (an upper bound)."""
     first, last = rows[0], rows[-1]
     okm = dt.timedelta(minutes=c.get("ok_max_min") or 0)
     value = lambda r: r.get("value_min")
@@ -518,16 +522,37 @@ def episode_period(c, rows, end_row):
         if end_row and value(end_row) is not None and last.get("reason") != "run_incomplete":
             until = max(ago(end_row), parse_iso(last["checked"]))
         return start, until
-    if c.get("metric") != "latency" or not first.get("ref"):
+    if c.get("metric") != "latency" or not c.get("interval_min"):
         return None, None
     step = dt.timedelta(minutes=c["interval_min"])
-    stalled = lambda r: r.get("reason") == "no_new_data"
-    start = parse_iso(first["ref"]) + (step if stalled(first) else dt.timedelta(0)) + okm
+
+    seq = [*before, *rows, *([end_row] if end_row else [])]
+
+    def ref(r):
+        if r.get("ref"):
+            return parse_iso(r["ref"])
+        if value(r) is None:
+            return None
+        i = next(j for j, x in enumerate(seq) if x is r)
+        while i and value(seq[i - 1]) == value(r) and not seq[i - 1].get("ref"):
+            i -= 1  # unchanged latency: still the same data
+        t = ago(seq[i])
+        return t - dt.timedelta(seconds=(t - t.replace(hour=0, minute=0, second=0, microsecond=0)).total_seconds()
+                                % step.total_seconds())
+
+    if ref(first) is None:
+        return None, None
+    # no new data: the next reference time was due; reason not recorded before 24 Nov 2026
+    stalled = first.get("reason") == "no_new_data" or (not first.get("reason") and value(first) <= c["ok_max_min"])
+    start = ref(first) + (step if stalled else dt.timedelta(0)) + okm
     until = None
-    # the late data were there at the last failed check, and the next ones were not due yet
-    if end_row and last.get("ref") and last.get("reason") == "late" and value(last) is not None \
-            and parse_iso(last["checked"]) <= parse_iso(last["ref"]) + step + okm:
-        until = parse_iso(last["ref"]) + dt.timedelta(minutes=value(last))
+    if end_row and ref(last) is not None and last.get("reason") in ("late", None) and value(last) > c["ok_max_min"] \
+            and parse_iso(last["checked"]) <= ref(last) + step + okm:
+        # the late data were there at the last failed check, and the next ones were not due yet
+        until = ref(last) + dt.timedelta(minutes=value(last))
+    elif end_row and ref(end_row) is not None:
+        there = ref(end_row) + dt.timedelta(minutes=value(end_row))
+        until = there if there > parse_iso(last["checked"]) else None
     return start, until
 
 
@@ -568,11 +593,11 @@ def build_incidents(cfg, history_items, now, join_min=60, api=None):
     episodes = []
     for key, rs in by_key.items():
         cur = None
-        for r in rs:
+        for i, r in enumerate(rs):
             if r["status"] in ("warn", "bad"):
                 if cur is None:
                     cur = {"key": key, "start": r["checked"], "end": None, "severity": "warn", "checks": 0,
-                           "reasons": [], "details": [], "rows": []}
+                           "reasons": [], "details": [], "rows": [], "before": rs[max(0, i - 12):i]}
                 cur["checks"] += 1
                 cur["rows"].append(r)
                 cur["last_seen"] = r["checked"]
@@ -591,7 +616,7 @@ def build_incidents(cfg, history_items, now, join_min=60, api=None):
             episodes.append(cur)
     episodes = [e for e in episodes if e["severity"] == "bad" or e["checks"] >= 2]
     for e in episodes:
-        a, b = episode_period(cfg_by_key[e["key"]], e["rows"], e.get("end_row"))
+        a, b = episode_period(cfg_by_key[e["key"]], e["rows"], e.get("end_row"), e["before"])
         e["period"] = {**({"from": iso(a)} if a else {}), **({"until": iso(b)} if b else {})}
     if api:
         cache = {}
