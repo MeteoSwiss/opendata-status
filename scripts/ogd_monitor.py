@@ -488,6 +488,22 @@ def keep_backfill(incidents, previous):
 PERIOD_FIELDS = ("data_from", "data_until", "data_duration_min")
 
 
+def manual_incidents(path):
+    """Incidents entered by hand in incident-notes.json (`manual`), for disruptions the monitor could
+    not record, e.g. while it did not run. Built like the others, marked `manual`; times are those of the
+    data (from: when the first late data were due, until: when the last were there)."""
+    data = load(path) if path and os.path.exists(path) else {}
+    out = []
+    for m in data.get("manual", []) if isinstance(data, dict) else []:
+        ds = [{"key": d["key"], "start": d["from"], "end": d["until"], "severity": d.get("severity", m["severity"]),
+               "checks": 0, "reasons": d.get("reasons", []), "details": []} for d in m["datasets"]]
+        start, end = min(d["start"] for d in ds), max(d["end"] for d in ds)
+        out.append({"id": m["id"], "start": start, "end": end, "ongoing": False, "manual": True,
+                    "duration_min": minutes(parse_iso(end), parse_iso(start)), "severity": m["severity"],
+                    "layer": m.get("layer", "delivery"), "datasets": ds})
+    return out
+
+
 def keep_periods(archived, previous):
     """Incidents archived without their period (November 2026) keep the one of the previous check.
     previous: {incident id: incident}."""
@@ -1565,6 +1581,9 @@ def main():
     # day view (30 and 90 days) and incident history: also from the archived months
     dump("daily.json", daily_summary(history_items, now, archive_dir=args.archive), compact=True)
     all_incidents = incident_history(args.archive, incidents["incidents"], history_items)
+    known_ids = {x["id"] for x in all_incidents}
+    all_incidents = sorted(all_incidents + [x for x in manual_incidents(notes) if x["id"] not in known_ids],
+                           key=lambda x: x["start"], reverse=True)
     # incidents that come from the archive get notes and times written after they were archived
     archived = [x for x in all_incidents if not any(x is y for y in incidents["incidents"])]
     keep_periods(archived, previous)

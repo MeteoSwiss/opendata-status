@@ -490,6 +490,24 @@ class DataPeriod(unittest.TestCase):
         self.assertEqual(set(inc["datasets"][0]), {"key", "start", "end", "data_from", "data_until"})
 
 
+class ManualIncidents(unittest.TestCase):
+    def test_built_from_the_notes(self):
+        doc = {"manual": [{"id": "20261211T164500Z-radar-rzc", "severity": "bad", "layer": "delivery", "datasets": [
+            {"key": "radar-rzc", "from": "2026-12-11T16:45:00Z", "until": "2026-12-11T21:56:25Z", "reasons": ["late"]},
+            {"key": "radar-cpc", "from": "2026-12-11T16:45:00Z", "until": "2026-12-11T21:55:15Z"}]}]}
+        with tempfile.NamedTemporaryFile("w", suffix=".json", delete=False) as f:
+            json.dump(doc, f)
+        x = m.manual_incidents(f.name)[0]
+        os.unlink(f.name)
+        self.assertEqual((x["start"], x["end"], x["manual"], x["ongoing"], round(x["duration_min"], 1)),
+                         ("2026-12-11T16:45:00Z", "2026-12-11T21:56:25Z", True, False, 311.4))
+        self.assertEqual([(d["key"], d["severity"], d["reasons"]) for d in x["datasets"]],
+                         [("radar-rzc", "bad", ["late"]), ("radar-cpc", "bad", [])])
+
+    def test_none_without_file(self):
+        self.assertEqual(m.manual_incidents(None), [])
+
+
 class ApplyCorrections(unittest.TestCase):
     def test_fix_and_recount(self):
         cfg = {"items": [{"key": "a", "realtime": True}, {"key": "b"}]}

@@ -101,6 +101,7 @@ export function IncidentItem({x, byKey, name, t, locale, now, target}) {
         reasons.length ? reasons.map((r) => t.reasons[r] || r).join(', ')
           : x.datasets.some((d) => d.backfill) ? null : t.reasons.unknown,
         ...details.slice(0, 2),
+        x.manual && t.manual,
       ].filter(Boolean).join(' · '))}
         {/* catalogue or storage failed: to the operator's status page (also for past incidents) */}
         {servicesForIncident(config.services, x).map((sv) => (
