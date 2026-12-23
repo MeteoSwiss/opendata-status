@@ -56,6 +56,16 @@
    "key": "local-forecasting",
    "from": "2026-11-18T08:15:00Z",
    "until": "2026-11-18T13:29:30Z"
+  },
+  {
+   "incident": "20261215T083643Z-smn-klo",
+   "key": "smn-klo",
+   "text": {
+    "en": "The automatic weather, precipitation and tower stations also delivered no new data from about 08:36 to 09:09 UTC, about 13 minutes beyond the target of 20 minutes. They are missing above because no check ran between 08:55 and 09:19 UTC.",
+    "de": "Auch die automatischen Wetter-, Niederschlags- und Turmstationen lieferten von etwa 08:36 bis 09:09 UTC keine neuen Daten, rund 13 Minuten über dem Ziel von 20 Minuten. Sie fehlen oben, weil zwischen 08:55 und 09:19 UTC keine Prüfung lief.",
+    "fr": "Les stations météorologiques, pluviométriques et de tour automatiques n’ont pas non plus livré de nouvelles données d’environ 08:36 à 09:09 UTC, soit environ 13 minutes au-delà de l’objectif de 20 minutes. Elles manquent ci-dessus, car aucune vérification n’a eu lieu entre 08:55 et 09:19 UTC.",
+    "it": "Anche le stazioni meteorologiche, pluviometriche e su torre automatiche non hanno fornito nuovi dati da circa le 08:36 alle 09:09 UTC, circa 13 minuti oltre l’obiettivo di 20 minuti. Mancano sopra perché tra le 08:55 e le 09:19 UTC non è stato eseguito alcun controllo."
+   }
   }
  ]
 }

@@ -460,6 +460,20 @@ class DataPeriod(unittest.TestCase):
                                {**row("smn", "2026-12-17T13:39:00Z", "ok"), "value_min": 2.0}])
         self.assertEqual((inc["data_from"], inc["data_until"]), ("2026-12-17T12:18:00Z", "2026-12-17T13:37:00Z"))
 
+    def test_from_the_checks_latency_without_ref(self):  # KLO on 15 Dec 2026, before `ref` was recorded
+        klo = {"key": "klo", "metric": "latency", "ok_max_min": 15, "warn_max_min": 45, "interval_min": 10}
+        late = lambda c: {**row("klo", c, "warn", "late"), "value_min": 16.5}
+        inc = self.built(klo, [late("2026-12-15T08:36:43Z"), late("2026-12-15T08:55:27Z"),
+                               {**row("klo", "2026-12-15T09:19:38Z", "ok"), "value_min": 9.2}])
+        self.assertEqual((inc["data_from"], inc["data_until"]), ("2026-12-15T08:35:00Z", "2026-12-15T09:19:12Z"))
+
+    def test_stalled_without_reason(self):  # 18 Nov 2026: reasons not recorded yet
+        klo = {"key": "klo", "metric": "latency", "ok_max_min": 15, "warn_max_min": 45, "interval_min": 10}
+        stalled = {**row("klo", "2026-11-18T09:15:53Z", "bad"), "value_min": 12.7, "reason": None}
+        seen = {**row("klo", "2026-11-18T08:15:13Z", "ok"), "value_min": 12.7}  # the same data, still on time
+        inc = self.built(klo, [seen, stalled, {**row("klo", "2026-11-18T12:19:50Z", "ok"), "value_min": 14.3}])
+        self.assertEqual((inc["data_from"], inc["data_until"]), ("2026-11-18T08:25:00Z", "2026-11-18T12:14:18Z"))
+
     def test_unknown_period_leaves_the_checks(self):
         inc = self.built({"key": "a", "metric": "age", "ok_max_min": 20},
                          [{**row("a", "2026-12-17T13:14:00Z", "bad", "check_failed"), "value_min": None},
