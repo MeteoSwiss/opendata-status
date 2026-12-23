@@ -1,5 +1,5 @@
 {
- "description": "Notes written by hand for datasets of incidents, e.g. the known cause. Applied on every run by scripts/ogd_monitor.py and shown on the page under the incident. incident: incident id (deep link #incident-<id>); key: dataset; text: note per language (missing languages fall back to en). Optional from / until (UTC): when the data were due and there again, where the monitor could not record it. Entries are also applied to archived incidents and stay in the file.",
+ "description": "Notes written by hand for datasets of incidents, e.g. the known cause. Applied on every run by scripts/ogd_monitor.py and shown on the page under the incident. incident: incident id (deep link #incident-<id>); key: dataset; text: note per language (missing languages fall back to en). Optional from / until (UTC): when the data were due and there again, where the monitor could not record it. Entries are also applied to archived incidents and stay in the file. manual: incidents the monitor could not record (e.g. while it did not run), entered by hand: id, severity, layer and per dataset key, from, until (UTC) and reasons; shown in the incident history.",
  "items": [
   {
    "incident": "20261217T133919Z-forecasting-icon-ch1",
@@ -66,6 +66,109 @@
     "fr": "Les stations météorologiques, pluviométriques et de tour automatiques n’ont pas non plus livré de nouvelles données d’environ 08:36 à 09:09 UTC, soit environ 13 minutes au-delà de l’objectif de 20 minutes. Elles manquent ci-dessus, car aucune vérification n’a eu lieu entre 08:55 et 09:19 UTC.",
     "it": "Anche le stazioni meteorologiche, pluviometriche e su torre automatiche non hanno fornito nuovi dati da circa le 08:36 alle 09:09 UTC, circa 13 minuti oltre l’obiettivo di 20 minuti. Mancano sopra perché tra le 08:55 e le 09:19 UTC non è stato eseguito alcun controllo."
    }
+  },
+  {
+   "incident": "20261211T164500Z-radar-rzc",
+   "key": "radar-rzc",
+   "text": {
+    "en": "The monitor did not run from 1 to 13 December 2026. Determined afterwards from the creation times of the images on the STAC API: 201 images delivered late, by up to 320 minutes (5 h 20 min). No image was lost. Radar hail MESHS MZC was not affected.",
+    "de": "Vom 1. bis 13. Dezember 2026 lief der Monitor nicht. Nachträglich aus den Erstellungszeiten der Bilder auf der STAC API bestimmt: 201 Bilder verspätet geliefert, bis 320 Minuten (5 Std. 20 Min.). Es ging kein Bild verloren. Radar Hagel MESHS MZC war nicht betroffen.",
+    "fr": "Le moniteur n’a pas fonctionné du 1er au 13 décembre 2026. Déterminé après coup à partir des heures de création des images sur la STAC API : 201 images livrées en retard, jusqu’à 320 minutes (5 h 20 min). Aucune image n’a été perdue. Le radar grêle MESHS MZC n’a pas été touché.",
+    "it": "Dal 1° al 13 dicembre 2026 il monitoraggio non era attivo. Determinato a posteriori dagli orari di creazione delle immagini sulla STAC API: 201 immagini fornite in ritardo, fino a 320 minuti (5 h 20 min). Nessuna immagine è andata persa. Il radar grandine MESHS MZC non è stato interessato."
+   }
+  },
+  {
+   "incident": "20261215T083643Z-smn-klo",
+   "key": "radar-rzc",
+   "text": {
+    "en": "Radar precipitation TZC and radar hail BZC and MZC were affected in exactly the same way (8 images 08:25–09:00 UTC, up to 36 minutes late). They are missing above: TZC and MZC have only been monitored since 18 December 2026, and until then hail was measured by the age of its newest file with a target of 15 minutes.",
+    "de": "Radar Niederschlag TZC sowie Radar Hagel BZC und MZC waren genau gleich betroffen (8 Bilder 08:25–09:00 UTC, bis 36 Minuten verspätet). Sie fehlen oben: TZC und MZC werden erst seit dem 18. Dezember 2026 überwacht, und Hagel wurde bis dahin über das Alter der neusten Datei mit einem Ziel von 15 Minuten gemessen.",
+    "fr": "Le radar précipitations TZC et les radars grêle BZC et MZC ont été touchés exactement de la même manière (8 images 08:25–09:00 UTC, jusqu’à 36 minutes de retard). Ils manquent ci-dessus : TZC et MZC ne sont surveillés que depuis le 18 décembre 2026, et la grêle était mesurée jusque-là par l’âge de son fichier le plus récent, avec un objectif de 15 minutes.",
+    "it": "Il radar precipitazioni TZC e i radar grandine BZC e MZC sono stati interessati esattamente allo stesso modo (8 immagini 08:25–09:00 UTC, fino a 36 minuti di ritardo). Mancano sopra: TZC e MZC sono monitorati solo dal 18 dicembre 2026 e fino ad allora la grandine era misurata in base all’età del file più recente, con un obiettivo di 15 minuti."
+   }
+  },
+  {
+   "incident": "20261113T133903Z-radar-rzc",
+   "key": "radar-rzc",
+   "from": "2026-11-13T13:15:00Z",
+   "until": "2026-11-13T14:10:54Z"
+  },
+  {
+   "incident": "20261113T133903Z-radar-rzc",
+   "key": "radar-cpc",
+   "from": "2026-11-13T13:15:00Z",
+   "until": "2026-11-13T14:09:42Z"
+  },
+  {
+   "incident": "20261118T072622Z-smn-precip-win",
+   "key": "smn-precip-win",
+   "from": "2026-11-18T07:20:00Z",
+   "until": "2026-11-18T12:19:30Z"
+  },
+  {
+   "incident": "20261118T072622Z-smn-precip-win",
+   "key": "smn-klo",
+   "from": "2026-11-18T08:25:00Z",
+   "until": "2026-11-18T12:14:18Z"
+  },
+  {
+   "incident": "20261118T072622Z-smn-precip-win",
+   "key": "radar-cpc",
+   "from": "2026-11-18T08:05:00Z",
+   "until": "2026-11-18T08:35:24Z"
+  },
+  {
+   "incident": "20261118T072622Z-smn-precip-win",
+   "key": "radar-hail",
+   "from": "2026-11-18T08:05:00Z",
+   "until": "2026-11-18T08:37:36Z"
+  },
+  {
+   "incident": "20261118T072622Z-smn-precip-win",
+   "key": "pollen",
+   "from": "2026-11-18T09:00:00Z",
+   "until": "2026-11-18T12:18:18Z"
+  }
+ ],
+ "manual": [
+  {
+   "id": "20261211T164500Z-radar-rzc",
+   "severity": "bad",
+   "layer": "delivery",
+   "datasets": [
+    {
+     "key": "radar-rzc",
+     "from": "2026-12-11T16:45:00Z",
+     "until": "2026-12-11T21:56:25Z",
+     "reasons": [
+      "late"
+     ]
+    },
+    {
+     "key": "radar-tzc",
+     "from": "2026-12-11T16:45:00Z",
+     "until": "2026-12-11T21:52:35Z",
+     "reasons": [
+      "late"
+     ]
+    },
+    {
+     "key": "radar-cpc",
+     "from": "2026-12-11T16:45:00Z",
+     "until": "2026-12-11T21:55:15Z",
+     "reasons": [
+      "late"
+     ]
+    },
+    {
+     "key": "radar-hail",
+     "from": "2026-12-11T16:45:00Z",
+     "until": "2026-12-11T21:53:31Z",
+     "reasons": [
+      "late"
+     ]
+    }
+   ]
   }
  ]
 }
