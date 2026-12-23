@@ -73,10 +73,17 @@ export default function Strip({checks, end, firstEver, t, incidents = [], incide
     const out = [];
     // bars aligned to full hours; the last bar is the current hour
     const top = Math.floor(+end / HOUR_MS) * HOUR_MS;
+    // sort the checks into their hours once, instead of searching all checks for every hour
+    const byHour = new Map();
+    checks.forEach((c) => {
+      const h = Math.floor(+c.t / HOUR_MS) * HOUR_MS;
+      if (!byHour.has(h)) byHour.set(h, []);
+      byHour.get(h).push(c);
+    });
     for (let i = 0; i < HOURS; i++) {
       const from = new Date(top - (HOURS - 1 - i) * HOUR_MS);
       const to = new Date(+from + HOUR_MS);
-      const inBin = checks.filter((c) => c.t >= from && c.t < to);
+      const inBin = byHour.get(+from) || [];
       let cls = '';
       if (inBin.length) cls = inBin.reduce((w, c) => (RANK[c.cls] > RANK[w] ? c.cls : w), inBin[0].cls);
       else if (firstEver && to < firstEver) cls = 'pre';
