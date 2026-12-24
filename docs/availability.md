@@ -79,7 +79,7 @@ Until the day set in `availability_provisional_until` (`config.json`, Europe/Zur
 
 Currently set to **18 January 2027**, because
 
-- the history has no checks from 1 December 2026, 00:54 to 13 December 2026, 20:13 (branch `monitor-data` lost; November was restored from the archive, December could not be). The incident of 11 December 2026 (radar, up to 5 h 20 min late) is therefore missing;
+- the history has no checks from 1 December 2026, 00:54 to 13 December 2026, 20:13 (branch `monitor-data` lost; November was restored from the archive, December could not be). The incident of 11 December 2026 (radar, up to 5 h 20 min late) is therefore not included in the availability figures; it was added by hand to the incident history only;
 - since 18 December 2026, 21:23 the radar products are measured per product (TZC and MZC new, hail by BZC latency instead of the age of the newest file), so older radar checks follow other rules.
 
 From 18 January 2027 on, the last 30 days consist entirely of complete checks with the current rules. The note then disappears by itself; the entry can be removed afterwards.
