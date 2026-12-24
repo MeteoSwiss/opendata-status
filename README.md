@@ -59,7 +59,7 @@ GitHub Actions (every 15 min)            Browser (every 5 min)
   └─ build + deploy page → GitHub Pages ──► page combines both
 ```
 
-Outages open a GitHub issue that is closed again afterwards: STAC API down for more than 15 minutes (even if no dataset is affected), a real-time dataset down for more than 45 minutes.
+Outages open a GitHub issue that is closed again afterwards: STAC API down for more than 15 minutes (even if no dataset is affected), a real-time dataset down for more than 30 minutes.
 
 The page always shows how old a status is and never shows green without a current measurement.
 

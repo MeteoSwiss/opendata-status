@@ -30,7 +30,7 @@ import urllib.parse
 import urllib.request
 
 STAC_MIN = 15
-REALTIME_MIN = 45
+REALTIME_MIN = 30
 LABELS = {"stac": "stac-api-outage", "realtime": "realtime-outage"}
 LABEL_TEXT = {"stac": f"Outage of the STAC API longer than {STAC_MIN} minutes (opened automatically)",
               "realtime": f"Outage of real-time data longer than {REALTIME_MIN} minutes (opened automatically)"}
