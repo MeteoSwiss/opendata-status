@@ -1,6 +1,18 @@
 {
- "description": "Notes written by hand for datasets of incidents, e.g. the known cause. Applied on every run by scripts/ogd_monitor.py and shown on the page under the incident. incident: incident id (deep link #incident-<id>); key: dataset; text: note per language (missing languages fall back to en). Optional from / until (UTC): when the data were due and there again, where the monitor could not record it. Entries are also applied to archived incidents and stay in the file. manual: incidents the monitor could not record (e.g. while it did not run), entered by hand: id, severity, layer and per dataset key, from, until (UTC) and reasons; shown in the incident history.",
+ "description": "Notes written by hand for datasets of incidents, e.g. the known cause. Applied on every run by scripts/ogd_monitor.py and shown on the page under the incident. incident: incident id (deep link #incident-<id>); key: dataset; text: note per language (missing languages fall back to en). Optional from / until (UTC): when the data were due and there again, where the monitor could not record it. key can also be a service (svc-catalog, svc-cscs-s3): with from and until, an outage the monitor did not record is added to the incident (severity: bad by default). Entries are also applied to archived incidents and stay in the file. manual: incidents the monitor could not record (e.g. while it did not run), entered by hand: id, severity, layer and per dataset (datasets) or service (services) key, from, until (UTC) and reasons; shown in the incident history.",
  "items": [
+  {
+   "incident": "20261217T133919Z-forecasting-icon-ch1",
+   "key": "svc-catalog",
+   "from": "2026-12-17T10:15:00Z",
+   "until": "2026-12-17T13:35:00Z",
+   "text": {
+    "en": "According to the FSDI, the STAC API answered very slowly and some requests timed out; uploads of new data could fail. In our own test, the search mostly returned error 503; file downloads were not affected. Cause: hanging database queries overloaded the database server (see status: https://docs.geo.admin.ch/page/status-page.html). Added by hand: the monitor completed no check between 10:12 and 13:39 UTC.",
+    "de": "Laut BGDI antwortete die STAC API sehr langsam, manche Anfragen brachen ab; das Hochladen neuer Daten konnte scheitern. In unserer eigenen Messung lieferte die Suche meist Fehler 503; Datei-Downloads waren nicht betroffen. Ursache: Hängende Datenbankabfragen überlasteten den Datenbankserver (siehe Status: https://docs.geo.admin.ch/page/status-page.html). Von Hand nachgetragen: Zwischen 10:12 und 13:39 UTC konnte der Monitor keine Prüfung abschliessen.",
+    "fr": "Selon l’IFDG, l’API STAC répondait très lentement et certaines requêtes expiraient ; le téléversement de nouvelles données pouvait échouer. Lors de notre propre mesure, la recherche renvoyait le plus souvent l’erreur 503 ; les téléchargements de fichiers n’étaient pas touchés. Cause : des requêtes bloquées ont surchargé le serveur de base de données (voir le statut : https://docs.geo.admin.ch/page/status-page.html). Ajouté à la main : le moniteur n’a pu terminer aucune vérification entre 10:12 et 13:39 UTC.",
+    "it": "Secondo l’IFDG, l’API STAC rispondeva molto lentamente e alcune richieste scadevano; il caricamento di nuovi dati poteva fallire. Nella nostra misurazione la ricerca restituiva per lo più l’errore 503; i download di file non erano interessati. Causa: query bloccate hanno sovraccaricato il server della banca dati (vedi stato: https://docs.geo.admin.ch/page/status-page.html). Aggiunto a mano: tra le 10:12 e le 13:39 UTC il monitoraggio non ha potuto completare alcun controllo."
+   }
+  },
   {
    "incident": "20261217T133919Z-forecasting-icon-ch1",
    "key": "satellite-derived-grid",

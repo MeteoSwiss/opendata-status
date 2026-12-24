@@ -8,8 +8,12 @@ export function serviceForHost(services, host) {
   return (services || []).find((s) => s.status_page && (s.hosts || []).includes(host)) || null;
 }
 
-// Services that fit an incident: layer catalog → catalogue; layer storage → the services of its hosts
+// Services that fit an incident: those that were down themselves (x.services); else by layer:
+// catalog → catalogue; storage → the services of its hosts
 export function servicesForIncident(services, x) {
+  if ((x.services || []).length) {
+    return (services || []).filter((s) => s.status_page && x.services.some((d) => d.key === s.key));
+  }
   if (x.layer === 'catalog') return (services || []).filter((s) => s.kind === 'catalog' && s.status_page);
   if (x.layer === 'storage') {
     const out = (x.hosts || []).map((h) => serviceForHost(services, h)).filter(Boolean);

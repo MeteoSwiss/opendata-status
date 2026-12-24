@@ -38,21 +38,29 @@ function describeBackfill(b, t) {
 export const shownStart = (x) => x.data_from || x.start;
 export const shownEnd = (x) => (x.end === null ? null : x.data_until || x.end);
 
-// Affected datasets of an incident. If they did not all end at the same time, each one says until
+// Name of a dataset or service (svc-*) of an incident
+function partName(d, byKey, name) {
+  const c = byKey[d.key] ? byKey[d.key].c : config.services.find((s) => s.key === d.key);
+  return c ? name(c) : d.key;
+}
+
+// Affected services (data.geo.admin.ch, S3 at CSCS) and datasets of an incident. If they did not all end at the same time, each one says until
 // when it failed or that it is still failing, the ongoing ones first: otherwise an incident kept open
 // by one dataset reads as if all were still affected (17 Dec 2026: ICON-CH1-EPS, recovered after 3 h,
 // listed under an incident kept open by the satellite-based climate analyses).
 function affected(x, byKey, name, t) {
-  const label = (d) => (byKey[d.key] ? name(byKey[d.key].c) : d.key);
-  const ends = new Set(x.datasets.map(shownEnd));
-  // a dataset less severe than the incident (e.g. delayed in an outage of other datasets) says so
-  const milder = (d) => d.severity && d.severity !== x.severity;
-  if (x.datasets.length < 2 || (ends.size < 2 && !x.datasets.some(milder))) return x.datasets.map(label).join(', ');
+  const label = (d) => partName(d, byKey, name);
+  const services = x.services || [];
+  const parts = [...services, ...x.datasets];
+  const ends = new Set(parts.map(shownEnd));
+  // a part with another severity than the incident (e.g. delayed in an outage of other datasets) says so
+  const differs = (d) => d.severity && d.severity !== x.severity;
+  if (parts.length < 2 || (ends.size < 2 && !parts.some(differs))) return parts.map(label).join(', ');
   const day = (v) => new Date(v).toLocaleDateString('en-CA', {timeZone: 'UTC'});
   const until = (v) => fmtSpanTz(v, null, t, day(v) !== day(shownStart(x)), true);
-  return [...x.datasets]
-    .sort((a, b) => (b.end === null) - (a.end === null))
-    .map((d) => `${label(d)} (${milder(d) ? `${t.status[d.severity]}, ` : ''}${d.end === null ? t.ongoing : t.recovered(until(shownEnd(d)))})`)
+  const ongoingFirst = (list) => [...list].sort((a, b) => (b.end === null) - (a.end === null));
+  return [...ongoingFirst(services), ...ongoingFirst(x.datasets)]
+    .map((d) => `${label(d)} (${differs(d) ? `${t.status[d.severity]}, ` : ''}${d.end === null ? t.ongoing : t.recovered(until(shownEnd(d)))})`)
     .join(', ');
 }
 
@@ -81,7 +89,9 @@ export function IncidentWhen({x, t, now}) {
 export function IncidentItem({x, byKey, name, t, locale, now, target}) {
   // «no new data» is replaced by what was delivered late or is missing, once that is assessed
   const covered = (r) => r === 'no_new_data' && x.datasets.filter((d) => d.reasons.includes(r)).every((d) => d.backfill);
-  const reasons = [...new Set(x.datasets.flatMap((d) => d.reasons))].filter((r) => !covered(r));
+  const services = x.services || [];
+  const reasons = [...(services.length ? ['service_down'] : []), ...new Set(x.datasets.flatMap((d) => d.reasons))].filter((r) => !covered(r));
+  const noted = [...services.filter((s) => s.note), ...x.datasets.filter((d) => d.backfill || d.note)];
   // «30/32» (files of an incomplete model run) as «30 of 32 files»
   const details = [...new Set(x.datasets.flatMap((d) => d.details))]
     .map((d) => { const f = /^(\d+)\/(\d+)$/.exec(d); return f ? t.filesOf(f[1], f[2]) : d; });
@@ -97,7 +107,8 @@ export function IncidentItem({x, byKey, name, t, locale, now, target}) {
       </p>
       <p className={styles.statLine}>{segments([
         `${t.duration} ${fmtAge(x.data_duration_min ?? x.duration_min, t)}${x.ongoing ? ` (${t.ongoing})` : ''}`,
-        `${t.layerLabel}${t.layers[x.layer]}${x.hosts ? ` (${x.hosts.join(', ')})` : ''}`,
+        // only a service was down: it is named above already
+        x.datasets.length > 0 && `${t.layerLabel}${t.layers[x.layer]}${x.hosts ? ` (${x.hosts.join(', ')})` : ''}`,
         reasons.length ? reasons.map((r) => t.reasons[r] || r).join(', ')
           : x.datasets.some((d) => d.backfill) ? null : t.reasons.unknown,
         ...details.slice(0, 2),
@@ -107,10 +118,10 @@ export function IncidentItem({x, byKey, name, t, locale, now, target}) {
         {servicesForIncident(config.services, x).map((sv) => (
           <React.Fragment key={sv.key}> <span className={styles.seg}>· <a href={sv.status_page}>{t.statusPage(providerName(sv, locale))}</a></span></React.Fragment>
         ))}</p>
-      {x.datasets.some((d) => d.backfill || d.note) && (
+      {noted.length > 0 && (
         <ul className={styles.backfill}>
-          {x.datasets.filter((d) => d.backfill || d.note).map((d) => (
-            <li key={d.key}>{byKey[d.key] ? name(byKey[d.key].c) : d.key}{t.bf.colon}
+          {noted.map((d) => (
+            <li key={d.key}>{partName(d, byKey, name)}{t.bf.colon}
               {d.note ? noteText(d.note, locale) : describeBackfill(d.backfill, t)}</li>
           ))}
         </ul>

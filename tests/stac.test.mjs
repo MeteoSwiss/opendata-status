@@ -65,4 +65,5 @@ test('status pages: host and incident layer lead to the operator', () => {
   assert.deepEqual(servicesForIncident(SERVICES, {layer: 'storage', hosts: ['rgw.cscs.ch']}).map((s) => s.key), ['svc-cscs-s3']);
   assert.deepEqual(servicesForIncident(SERVICES, {layer: 'catalog'}).map((s) => s.key), ['svc-catalog']);
   assert.deepEqual(servicesForIncident(SERVICES, {layer: 'delivery'}), []);
+  assert.deepEqual(servicesForIncident(SERVICES, {layer: 'delivery', services: [{key: 'svc-catalog'}]}).map((s) => s.key), ['svc-catalog']);
 });

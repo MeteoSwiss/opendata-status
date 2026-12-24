@@ -495,12 +495,13 @@ def manual_incidents(path):
     data = load(path) if path and os.path.exists(path) else {}
     out = []
     for m in data.get("manual", []) if isinstance(data, dict) else []:
-        ds = [{"key": d["key"], "start": d["from"], "end": d["until"], "severity": d.get("severity", m["severity"]),
-               "checks": 0, "reasons": d.get("reasons", []), "details": []} for d in m["datasets"]]
-        start, end = min(d["start"] for d in ds), max(d["end"] for d in ds)
+        ds, svcs = [[{"key": d["key"], "start": d["from"], "end": d["until"], "severity": d.get("severity", m["severity"]),
+                      "checks": 0, "reasons": d.get("reasons", []), "details": []} for d in m.get(part, [])]
+                    for part in ("datasets", "services")]
+        start, end = min(d["start"] for d in ds + svcs), max(d["end"] for d in ds + svcs)
         out.append({"id": m["id"], "start": start, "end": end, "ongoing": False, "manual": True,
                     "duration_min": minutes(parse_iso(end), parse_iso(start)), "severity": m["severity"],
-                    "layer": m.get("layer", "delivery"), "datasets": ds})
+                    "layer": m.get("layer", "delivery"), **({"services": svcs} if svcs else {}), "datasets": ds})
     return out
 
 
@@ -583,10 +584,12 @@ def set_periods(incidents, now):
             a, b = known.get("from"), known.get("until")
             if (a or b) and (not d["end"] or parse_iso(a or d["start"]) < parse_iso(b or d["end"])):
                 d.update({**({"data_from": a} if a else {}), **({"data_until": b} if b and d["end"] else {})})
-        if not any("data_from" in d or "data_until" in d for d in inc["datasets"]):
+        services = inc.get("services", [])  # their period is start and end
+        if not any("data_from" in d or "data_until" in d for d in inc["datasets"]) and not any(s.get("manual") for s in services):
             continue
-        a = min(d.get("data_from") or d["start"] for d in inc["datasets"])
-        b = None if inc["ongoing"] else max(d.get("data_until") or d["end"] for d in inc["datasets"])
+        parts = inc["datasets"] + services
+        a = min(d.get("data_from") or d["start"] for d in parts)
+        b = None if inc["ongoing"] else max(d.get("data_until") or d["end"] for d in parts)
         inc.update({"data_from": a, "data_until": b,
                     "data_duration_min": minutes(parse_iso(b) if b else now, parse_iso(a))})
 
@@ -599,12 +602,17 @@ def build_incidents(cfg, history_items, now, join_min=60, api=None):
     while another failure of the incident still runs, form one incident. Single
     delayed checks are left out as noise. The likely layer follows from what failed and how much:
     only downloads from one storage host, nearly all datasets (STAC API), several datasets (data
-    delivery) or a single dataset."""
+    delivery) or a single dataset.
+
+    Outages of the services (cfg["services"]: data.geo.admin.ch, S3 at CSCS) are episodes too, listed
+    under `services` of the incident, also when no dataset failed (`datasets` is then empty and the
+    layer follows from the kind of service)."""
     rated = {c["key"] for c in cfg["items"] if c.get("ok_max_min") is not None}
     cfg_by_key = {c["key"]: c for c in cfg["items"]}
+    svc_by_key = {s["key"]: s for s in cfg.get("services", [])}
     by_key = {}
     for r in sorted(history_items, key=lambda r: r["checked"]):
-        if r["key"] in rated:
+        if r["key"] in rated or r["key"] in svc_by_key:
             by_key.setdefault(r["key"], []).append(r)
     episodes = []
     for key, rs in by_key.items():
@@ -631,6 +639,8 @@ def build_incidents(cfg, history_items, now, join_min=60, api=None):
         if cur is not None:
             episodes.append(cur)
     episodes = [e for e in episodes if e["severity"] == "bad" or e["checks"] >= 2]
+    svc_episodes = [e for e in episodes if e["key"] in svc_by_key]
+    episodes = [e for e in episodes if e["key"] not in svc_by_key]
     for e in episodes:
         a, b = episode_period(cfg_by_key[e["key"]], e["rows"], e.get("end_row"), e["before"])
         e["period"] = {**({"from": iso(a)} if a else {}), **({"until": iso(b)} if b else {})}
@@ -643,7 +653,7 @@ def build_incidents(cfg, history_items, now, join_min=60, api=None):
                 print(f"warning: backfill {e['key']}: {err}", file=sys.stderr)
 
     incidents = []
-    for e in sorted(episodes, key=lambda e: e["start"]):
+    for e in sorted(episodes + svc_episodes, key=lambda e: e["start"]):
         inc = incidents[-1] if incidents else None
         # same incident: starts close to it, or a failure that starts while one of its failures still runs
         running = inc and e["severity"] == "bad" and any(
@@ -656,12 +666,18 @@ def build_incidents(cfg, history_items, now, join_min=60, api=None):
 
     out = []
     for inc in incidents:
-        ds = inc["datasets"]
-        ongoing = any(e["end"] is None for e in ds)
-        end = None if ongoing else max(e["end"] for e in ds)
+        parts = inc["datasets"]
+        ds = [e for e in parts if e["key"] not in svc_by_key]
+        svcs = [e for e in parts if e["key"] in svc_by_key]
+        ongoing = any(e["end"] is None for e in parts)
+        end = None if ongoing else max(e["end"] for e in parts)
         reasons = [r for e in ds for r in e["reasons"]]
         hosts = sorted({d.split(", ")[-1] for e in ds for d in e["details"] if ", " in d})
-        if reasons and all(r == "download_failed" for r in reasons) and len(hosts) == 1:
+        if not ds:
+            catalog = any(svc_by_key[e["key"]]["kind"] == "catalog" for e in svcs)
+            layer = "catalog" if catalog else "storage"
+            hosts = sorted({h for e in svcs for h in svc_by_key[e["key"]].get("hosts", [])})
+        elif reasons and all(r == "download_failed" for r in reasons) and len(hosts) == 1:
             layer = "storage"
         elif len(ds) >= 0.8 * len(rated):
             layer = "catalog"
@@ -670,14 +686,16 @@ def build_incidents(cfg, history_items, now, join_min=60, api=None):
         else:
             layer = "dataset"
         out.append({
-            "id": inc["start"].replace(":", "").replace("-", "") + "-" + ds[0]["key"],
+            "id": inc["start"].replace(":", "").replace("-", "") + "-" + parts[0]["key"],
             "start": inc["start"],
             "end": end,
             "ongoing": ongoing,
             "duration_min": round(minutes(parse_iso(end) if end else now, parse_iso(inc["start"])), 1),
-            "severity": "bad" if any(e["severity"] == "bad" for e in ds) else "warn",
+            "severity": "bad" if any(e["severity"] == "bad" for e in parts) else "warn",
             "layer": layer,
             **({"hosts": hosts} if layer == "storage" else {}),
+            **({"services": [{k: e[k] for k in ("key", "start", "end", "severity", "checks", "details")}
+                             for e in svcs]} if svcs else {}),
             "datasets": [{**{k: e[k] for k in ("key", "start", "end", "severity", "checks", "reasons", "details")},
                           **({"period": e["period"]} if e["period"] else {}),
                           **({"backfill": e["backfill"]} if e.get("backfill") else {})} for e in ds],
@@ -850,7 +868,11 @@ def apply_incident_notes(path, incidents):
     (also the deep link #incident-<id>), `key` the dataset, `text` the note per language
     (de/fr/it/en; missing languages fall back to en). Optional `from` and `until`: when the data were due
     and there again, where the monitor could not record it (see set_periods). Also applied
-    to archived incidents, so the entries stay in the file."""
+    to archived incidents, so the entries stay in the file.
+
+    `key` can also be a service (svc-*): the note goes to its outage in the incident. With `from` and
+    `until`, an outage the monitor did not record is added to the incident, marked `manual`. The severity
+    of the incident stays that of its datasets: they can be delayed much longer than the service was down."""
     if not path or not os.path.exists(path):
         return
     data = load(path)
@@ -863,6 +885,18 @@ def apply_incident_notes(path, incidents):
             times = {k: n[k] for k in ("from", "until") if n.get(k)}
             if times:
                 d["by_hand"] = times
+        for (inc_id, key), n in notes.items():
+            if inc_id != inc["id"] or not key.startswith("svc-"):
+                continue
+            s = next((s for s in inc.get("services", []) if s["key"] == key), None)
+            if s is None:
+                if not (n.get("from") and n.get("until")):
+                    continue
+                s = {"key": key, "start": n["from"], "end": n["until"], "severity": n.get("severity", "bad"),
+                     "checks": 0, "details": [], "manual": True}
+                inc.setdefault("services", []).append(s)
+            if n.get("text"):
+                s["note"] = n["text"]
 
 
 def apply_corrections(cfg, path, history, history_items):
@@ -1260,7 +1294,8 @@ def incident_history(archive_dir, incidents, history_items):
 
     def overlaps(a, b):
         a_end, b_end = a["end"] or "9999", b["end"] or "9999"
-        keys = {d["key"] for d in a["datasets"]} & {d["key"] for d in b["datasets"]}
+        parts = lambda x: {d["key"] for d in x["datasets"] + x.get("services", [])}
+        keys = parts(a) & parts(b)
         return keys and a["start"] < b_end and b["start"] < a_end
 
     current = [x for x in incidents if x["id"] not in ids and not any(overlaps(x, k) for k in kept)]
@@ -1588,7 +1623,8 @@ def main():
     archived = [x for x in all_incidents if not any(x is y for y in incidents["incidents"])]
     keep_periods(archived, previous)
     apply_incident_notes(notes, archived)
-    set_periods([x for x in archived if any("by_hand" in d for d in x["datasets"])], now)
+    set_periods([x for x in archived if any("by_hand" in d for d in x["datasets"])
+                 or any(s.get("manual") for s in x.get("services", []))], now)
     dump("incidents_history.json", {"generated": checked, "check_interval_min": incidents["check_interval_min"],
                                     "incidents": with_cs(all_incidents)})
     print(f"{checked}: real-time up to date {counts['realtime_ok']}/{counts['realtime_total']}, "
