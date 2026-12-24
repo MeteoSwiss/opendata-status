@@ -24,6 +24,7 @@
 | `Strip.jsx` | History strips: hours (72 h) and days (30 / 90 days) |
 | `Incidents.jsx` | Incident list |
 | `IncidentHistory.jsx` | Incident history page (`incidents/`, same bundle with `window.PAGE = 'incidents'`) |
+| `incidentText.mjs` | Title and summary of an incident where none were written by hand |
 | `stac.mjs` | Live measurement with time limits |
 | `rules.mjs` | Rating rules, validity of measurements |
 | `format.jsx`, `strings.js` | Formatting, texts |

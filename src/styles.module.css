@@ -284,8 +284,28 @@
 .incident { padding: 12px 10px 12px 12px; margin: 0 -10px 0 -12px; border-radius: 4px; }
 .incident + .incident { border-top: 1px solid var(--m-line); }
 .incident.target { background: #fdf6ec; }
-.incWhen { font-size: 14px; font-weight: 600; font-variant-numeric: tabular-nums; }
-.incWhat { margin: 2px 0 0 !important; font-size: 14px; }
+/* closed: title and status, time, what users noticed; the chevron shows that there is more */
+.incSummary { display: block; position: relative; padding-left: 20px; cursor: pointer; list-style: none; border-radius: 4px; }
+.incSummary::-webkit-details-marker { display: none; }
+.incSummary::before { content: ""; position: absolute; left: 2px; top: 7px; width: 8px; height: 8px; border-right: 2px solid var(--m-ink); border-bottom: 2px solid var(--m-ink); transform: rotate(-45deg); }
+.incident details[open] > .incSummary::before { transform: rotate(45deg); top: 5px; }
+.incSummary:focus-visible { outline: 3px solid var(--m-focus); outline-offset: 3px; }
+@media (hover: hover) { .incSummary:hover .incTitle { text-decoration: underline; text-underline-offset: 4px; } }
+.incHead { display: flex; justify-content: space-between; align-items: baseline; gap: 18px; }
+.incHead > .status { flex: none; }
+.incTitle { min-width: 0; font-size: 16px; font-weight: 600; line-height: 1.4; overflow-wrap: break-word; }
+.incWhen { display: block; font-size: 13px; color: var(--m-muted); font-variant-numeric: tabular-nums; }
+.incWhat { display: block; margin-top: 2px; font-size: 14px; max-width: 72ch; }
+.incBody { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; margin: 12px 0 4px 20px; font-size: 13px; }
+.incBody strong { font-weight: 600; }
+.incBody .statLine { margin-top: 0 !important; }
+.incTable { width: 100%; border-collapse: collapse; }
+.incTable td, .incTable th { padding: 5px 14px 5px 0; border-bottom: 1px solid var(--m-line); font-size: 13px; text-align: left; vertical-align: top; }
+.incTable th { font-weight: 600; white-space: nowrap; }
+.incTable td:first-child { min-width: 9em; }
+.incTable td + td { white-space: nowrap; font-variant-numeric: tabular-nums; }
+.incTable .status { font-size: 13px; gap: 6px; padding-top: 0; }
+.incTable .status::before { width: 8px; height: 8px; }
 .toIncident { color: var(--m-muted); font-style: italic; }
 .backfill { margin: 4px 0 0; padding: 0; list-style: none; font-size: 13px; line-height: 1.45; }
 .backfill li + li { margin-top: 2px; }
@@ -387,3 +407,6 @@
 .month + .month { margin-top: 24px; }
 .monthTitle { font-size: 18px; font-weight: 600; margin: 8px 0 0; }
 .monthTitle small { font-size: 13px; font-weight: 400; color: var(--m-muted); margin-left: 6px; }
+
+/* availability: start of the measurement where it is shorter than the period in the title */
+.since { color: var(--m-muted); white-space: nowrap; }

@@ -486,6 +486,7 @@ def keep_backfill(incidents, previous):
 
 
 PERIOD_FIELDS = ("data_from", "data_until", "data_duration_min")
+INCIDENT_TEXTS = ("title", "summary", "cause", "note")
 
 
 def manual_incidents(path):
@@ -861,6 +862,55 @@ def classify(item_cfg, now, updated=None, ref=None, available=None, run=None):
     return ("ok" if lat <= okm else "warn" if lat <= warnm else "bad"), lat
 
 
+def split_incidents(path, incidents):
+    """Separate incidents that the grouping by time joined although they are different events (e.g. an
+    outage of the STAC API and climate analyses waiting for input data, 17 Dec 2026).
+
+    incident-notes.json lists them under `incidents`: {incident, split: [{id, keys}]}. The datasets and
+    services in `keys` move to an incident of their own with the given `id`; the rest keeps its id. Applying
+    it again changes nothing. Returns the incidents, newest first."""
+    data = load(path) if path and os.path.exists(path) else {}
+    splits = {n["incident"]: n["split"] for n in (data.get("incidents", []) if isinstance(data, dict) else []) if n.get("split")}
+    out = []
+
+    def part_of(inc, new_id, ds, svcs):
+        parts = ds + svcs
+        start = min(p["start"] for p in parts)
+        ongoing = any(p["end"] is None for p in parts)
+        end = None if ongoing else max(p["end"] for p in parts)
+        x = {k: v for k, v in inc.items() if k not in ("services", *PERIOD_FIELDS)}
+        x.update({"id": new_id, "start": start, "end": end, "ongoing": ongoing,
+                  "severity": "bad" if any(p["severity"] == "bad" for p in parts) else "warn",
+                  **({"services": svcs} if svcs else {}), "datasets": ds})
+        if end:
+            x["duration_min"] = round(minutes(parse_iso(end), parse_iso(start)), 1)
+        else:  # still running: the common «now» follows from the duration of the whole incident
+            x["duration_min"] = round(inc["duration_min"] - minutes(parse_iso(start), parse_iso(inc["start"])), 1)
+        if x["layer"] in ("delivery", "dataset") and ds:
+            x["layer"] = "delivery" if len(ds) >= 2 else "dataset"
+        # the period follows from the parts, as in set_periods (archived incidents have theirs already)
+        if any("data_from" in p or "data_until" in p for p in ds):
+            a = min(p.get("data_from") or p["start"] for p in parts)
+            b = None if ongoing else max(p.get("data_until") or p["end"] for p in parts)
+            x.update({"data_from": a, "data_until": b,
+                      "data_duration_min": minutes(parse_iso(b), parse_iso(a)) if b else x["duration_min"]})
+        return x
+
+    for inc in incidents:
+        ds, svcs = inc["datasets"], inc.get("services", [])
+        cut = False
+        for sp in splits.get(inc["id"], []):
+            take = [[p for p in ps if p["key"] in sp["keys"]] for ps in (ds, svcs)]
+            rest = [[p for p in ps if p["key"] not in sp["keys"]] for ps in (ds, svcs)]
+            if not any(take) or not any(rest):
+                continue
+            out.append(part_of(inc, sp["id"], *take))
+            ds, svcs = rest
+            cut = True
+        out.append(part_of(inc, inc["id"], ds, svcs) if cut else inc)
+    return sorted(out, key=lambda x: x["start"], reverse=True)
+
+
 def apply_incident_notes(path, incidents):
     """Attach notes written by hand (e.g. the known cause) to the datasets of incidents.
 
@@ -871,17 +921,26 @@ def apply_incident_notes(path, incidents):
     to archived incidents, so the entries stay in the file.
 
     `key` can also be a service (svc-*): the note goes to its outage in the incident. With `from` and
-    `until`, an outage the monitor did not record is added to the incident, marked `manual`. The severity
-    of the incident stays that of its datasets: they can be delayed much longer than the service was down."""
+    `until`, an outage the monitor did not record is added to the incident, marked `manual`. The incident
+    then takes its severity if that is worse, as with an outage the monitor recorded.
+
+    `details` replaces the details of a dataset that were measured wrongly (e.g. ["50/200"] files).
+
+    Texts for the incident as a whole are listed under `incidents`: {incident, title, summary, cause, note},
+    each per language. The page forms title and summary itself where they are missing."""
     if not path or not os.path.exists(path):
         return
     data = load(path)
     notes = {(n["incident"], n["key"]): n for n in (data.get("items", []) if isinstance(data, dict) else [])}
+    texts = {n["incident"]: n for n in (data.get("incidents", []) if isinstance(data, dict) else [])}
     for inc in incidents:
+        inc.update({k: v for k, v in texts.get(inc["id"], {}).items() if k in INCIDENT_TEXTS})
         for d in inc["datasets"]:
             n = notes.get((inc["id"], d["key"]), {})
             if n.get("text"):
                 d["note"] = n["text"]
+            if n.get("details"):
+                d["details"] = n["details"]
             times = {k: n[k] for k in ("from", "until") if n.get(k)}
             if times:
                 d["by_hand"] = times
@@ -895,6 +954,8 @@ def apply_incident_notes(path, incidents):
                 s = {"key": key, "start": n["from"], "end": n["until"], "severity": n.get("severity", "bad"),
                      "checks": 0, "details": [], "manual": True}
                 inc.setdefault("services", []).append(s)
+                if s["severity"] == "bad":
+                    inc["severity"] = "bad"
             if n.get("text"):
                 s["note"] = n["text"]
 
@@ -1575,6 +1636,7 @@ def main():
             known.update({(d["key"], d["start"]): d["backfill"] for d in x["datasets"] if d.get("backfill")})
     keep_backfill(incidents["incidents"], known)
     notes = os.path.join(os.path.dirname(os.path.abspath(args.config)), "incident-notes.json")
+    incidents["incidents"] = split_incidents(notes, incidents["incidents"])
     apply_incident_notes(notes, incidents["incidents"])
     set_periods(incidents["incidents"], now)
     avail = availability(cfg, history_items, incidents["incidents"], now)
@@ -1619,6 +1681,7 @@ def main():
     known_ids = {x["id"] for x in all_incidents}
     all_incidents = sorted(all_incidents + [x for x in manual_incidents(notes) if x["id"] not in known_ids],
                            key=lambda x: x["start"], reverse=True)
+    all_incidents = split_incidents(notes, all_incidents)  # archived before they were split
     # incidents that come from the archive get notes and times written after they were archived
     archived = [x for x in all_incidents if not any(x is y for y in incidents["incidents"])]
     keep_periods(archived, previous)

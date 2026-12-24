@@ -1,7 +1,8 @@
 import React, {useEffect, useState} from 'react';
-import {RECENT_MS, capitalize, fmtAge, fmtClock, fmtRel, fmtSpanTz, segments, zoneName} from './format';
+import {RECENT_MS, capitalize, fmtAge, fmtClock, fmtRel, fmtSpan, fmtSpanTz, zoneName} from './format';
 import styles from './styles.module.css';
 import config from '../config.json';
+import {incidentSummary, incidentTitle, shownMinutes} from './incidentText.mjs';
 import {providerName, servicesForIncident} from './statusPages.mjs';
 
 // Consecutive reference times (ISO strings) as ranges, at most three, in UTC with the local time in
@@ -39,29 +40,9 @@ export const shownStart = (x) => x.data_from || x.start;
 export const shownEnd = (x) => (x.end === null ? null : x.data_until || x.end);
 
 // Name of a dataset or service (svc-*) of an incident
-function partName(d, byKey, name) {
-  const c = byKey[d.key] ? byKey[d.key].c : config.services.find((s) => s.key === d.key);
-  return c ? name(c) : d.key;
-}
-
-// Affected services (data.geo.admin.ch, S3 at CSCS) and datasets of an incident. If they did not all end at the same time, each one says until
-// when it failed or that it is still failing, the ongoing ones first: otherwise an incident kept open
-// by one dataset reads as if all were still affected (17 Dec 2026: ICON-CH1-EPS, recovered after 3 h,
-// listed under an incident kept open by the satellite-based climate analyses).
-function affected(x, byKey, name, t) {
-  const label = (d) => partName(d, byKey, name);
-  const services = x.services || [];
-  const parts = [...services, ...x.datasets];
-  const ends = new Set(parts.map(shownEnd));
-  // a part with another severity than the incident (e.g. delayed in an outage of other datasets) says so
-  const differs = (d) => d.severity && d.severity !== x.severity;
-  if (parts.length < 2 || (ends.size < 2 && !parts.some(differs))) return parts.map(label).join(', ');
-  const day = (v) => new Date(v).toLocaleDateString('en-CA', {timeZone: 'UTC'});
-  const until = (v) => fmtSpanTz(v, null, t, day(v) !== day(shownStart(x)), true);
-  const ongoingFirst = (list) => [...list].sort((a, b) => (b.end === null) - (a.end === null));
-  return [...ongoingFirst(services), ...ongoingFirst(x.datasets)]
-    .map((d) => `${label(d)} (${differs(d) ? `${t.status[d.severity]}, ` : ''}${d.end === null ? t.ongoing : t.recovered(until(shownEnd(d)))})`)
-    .join(', ');
+function partName(key, byKey, name) {
+  const c = byKey[key] ? byKey[key].c : config.services.find((s) => s.key === key);
+  return c ? name(c) : key;
 }
 
 // Note written by hand (incident-notes.json), in the page language; web addresses become links
@@ -72,60 +53,104 @@ function noteText(text, locale) {
   ));
 }
 
-// When an incident happened, in UTC with the local time in brackets. Recent incidents (ongoing or
-// ended within RECENT_MS) relative («vor 3 Stunden · 17:25–18:16 UTC (18:25–19:16 MEZ)»), older ones
-// with the date. The full time is always in the tooltip.
+// When an incident happened, in local time; ongoing and recent ones (ended within RECENT_MS) also
+// relative («vor 3 Stunden · 18:25–19:16»). UTC is in the tooltip and in the details.
 export function IncidentWhen({x, t, now}) {
   const start = new Date(shownStart(x));
   const end = x.end ? new Date(shownEnd(x)) : null;
   const full = fmtSpanTz(start, end, t, true);
-  let text = full;
-  if (x.ongoing) text = `${capitalize(t.sinceFor(fmtAge((now - start) / 60e3, t)))} · ${fmtSpanTz(start, null, t, now - start >= RECENT_MS)} – ${t.ongoing}`;
-  else if (end && now - end < RECENT_MS) text = `${capitalize(fmtRel(start, now, t))} · ${fmtSpanTz(start, end, t, false)}`;
+  const span = (withDate) => fmtSpan(start, end, t, undefined, withDate);
+  let text = `${span(true)} · ${end ? fmtAge(shownMinutes(start, end), t) : ''}`;
+  if (x.ongoing) text = `${capitalize(t.sinceFor(fmtAge((now - start) / 60e3, t)))} · ${span(now - start >= RECENT_MS)} – ${t.ongoing}`;
+  else if (end && now - end < RECENT_MS) text = `${capitalize(fmtRel(start, now, t))} · ${span(false)} · ${fmtAge(shownMinutes(start, end), t)}`;
   return <time className={styles.incWhen} dateTime={shownStart(x)} title={x.ongoing ? `${full} – ${t.ongoing}` : full}>{text}</time>;
 }
 
-// One incident: when, severity, affected datasets, likely layer, reasons, and what came late afterwards
+// Affected services and datasets with status and period, the ongoing ones first: in an incident kept
+// open by one dataset, the others do not read as if they were still affected
+function AffectedTable({x, byKey, name, t}) {
+  const ongoingFirst = (list) => [...list].sort((a, b) => (b.end === null) - (a.end === null));
+  const span = (d, tz) => {
+    const v = fmtSpan(shownStart(d), shownEnd(d), t, tz, true);
+    return d.end === null ? t.inc.since(v) : v;
+  };
+  return (
+    <div className={styles.tableWrap}>
+      <table className={styles.incTable}>
+        <thead><tr><th>{t.inc.part}</th><th>{t.inc.status}</th><th>{t.inc.local}</th><th>{t.inc.utc}</th></tr></thead>
+        <tbody>
+          {[...ongoingFirst(x.services || []), ...ongoingFirst(x.datasets)].map((d) => (
+            <tr key={d.key + d.start}>
+              <td>{partName(d.key, byKey, name)}</td>
+              <td><span className={`${styles.status} ${styles[d.severity]}`}>{t.status[d.severity]}</span></td>
+              <td>{span(d)}</td>
+              <td>{span(d, 'UTC')}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
+// One incident. Closed: what, status, when, how long, what users noticed. Opened: cause, affected
+// datasets, what came late, notes on the measurement. Ongoing incidents and the one named in the URL
+// are open from the start.
 export function IncidentItem({x, byKey, name, t, locale, now, target}) {
-  // «no new data» is replaced by what was delivered late or is missing, once that is assessed
-  const covered = (r) => r === 'no_new_data' && x.datasets.filter((d) => d.reasons.includes(r)).every((d) => d.backfill);
+  const isTarget = `incident-${x.id}` === target;
+  const [open, setOpen] = useState(x.ongoing || isTarget);
+  useEffect(() => { if (isTarget) setOpen(true); }, [isTarget]);
+
+  const nameOf = (key) => partName(key, byKey, name);
+  const summary = incidentSummary(x, t, locale, (min) => fmtAge(min, t));
   const services = x.services || [];
-  const reasons = [...(services.length ? ['service_down'] : []), ...new Set(x.datasets.flatMap((d) => d.reasons))].filter((r) => !covered(r));
-  const noted = [...services.filter((s) => s.note), ...x.datasets.filter((d) => d.backfill || d.note)];
+  const pages = servicesForIncident(config.services, x);
   // «30/32» (files of an incomplete model run) as «30 of 32 files»
   const details = [...new Set(x.datasets.flatMap((d) => d.details))]
     .map((d) => { const f = /^(\d+)\/(\d+)$/.exec(d); return f ? t.filesOf(f[1], f[2]) : d; });
+  const reasons = [...new Set(x.datasets.flatMap((d) => d.reasons))].map((r) => t.reasons[r] || r);
+  const measured = [...(reasons.length || !x.datasets.length ? reasons : [t.reasons.unknown]), ...details.slice(0, 2)];
+  const backfills = x.datasets.filter((d) => d.backfill);
+  const notes = [...services, ...x.datasets].filter((d) => d.note);
   return (
-    <li id={`incident-${x.id}`}
-      className={[styles.incident, `incident-${x.id}` === target && styles.target].filter(Boolean).join(' ')}>
-      <div className={styles.row}>
-        <IncidentWhen x={x} t={t} now={now} />
-        <span className={`${styles.status} ${styles[x.severity]}`}>{t.status[x.severity]}</span>
-      </div>
-      <p className={styles.incWhat}>
-        {affected(x, byKey, name, t)}
-      </p>
-      <p className={styles.statLine}>{segments([
-        `${t.duration} ${fmtAge(x.data_duration_min ?? x.duration_min, t)}${x.ongoing ? ` (${t.ongoing})` : ''}`,
-        // only a service was down: it is named above already
-        x.datasets.length > 0 && `${t.layerLabel}${t.layers[x.layer]}${x.hosts ? ` (${x.hosts.join(', ')})` : ''}`,
-        reasons.length ? reasons.map((r) => t.reasons[r] || r).join(', ')
-          : x.datasets.some((d) => d.backfill) ? null : t.reasons.unknown,
-        ...details.slice(0, 2),
-        x.manual && t.manual,
-      ].filter(Boolean).join(' · '))}
-        {/* catalogue or storage failed: to the operator's status page (also for past incidents) */}
-        {servicesForIncident(config.services, x).map((sv) => (
-          <React.Fragment key={sv.key}> <span className={styles.seg}>· <a href={sv.status_page}>{t.statusPage(providerName(sv, locale))}</a></span></React.Fragment>
-        ))}</p>
-      {noted.length > 0 && (
-        <ul className={styles.backfill}>
-          {noted.map((d) => (
-            <li key={d.key}>{partName(d, byKey, name)}{t.bf.colon}
-              {d.note ? noteText(d.note, locale) : describeBackfill(d.backfill, t)}</li>
-          ))}
-        </ul>
-      )}
+    <li id={`incident-${x.id}`} className={[styles.incident, isTarget && styles.target].filter(Boolean).join(' ')}>
+      <details open={open} onToggle={(e) => setOpen(e.currentTarget.open)}>
+        <summary className={styles.incSummary}>
+          <span className={styles.incHead}>
+            <span className={styles.incTitle}>{incidentTitle(x, t, locale, nameOf, (key) => byKey[key] && byKey[key].c.group)}</span>
+            <span className={`${styles.status} ${styles[x.severity]}`}>{t.status[x.severity]}</span>
+          </span>
+          <IncidentWhen x={x} t={t} now={now} />
+          {summary && <span className={styles.incWhat}>{summary}</span>}
+        </summary>
+        <div className={styles.incBody}>
+          <p><strong>{t.inc.cause}{t.bf.colon}</strong>
+            {x.cause ? noteText(x.cause, locale) : <>{t.inc.causeUnknown}
+              {/* derived from what failed; for a single dataset it would only repeat the table */}
+              {x.datasets.length > 0 && x.layer !== 'dataset' && ` ${t.layerLabel}${t.layers[x.layer]}${x.hosts ? ` (${x.hosts.join(', ')})` : ''}.`}</>}
+            {/* catalogue or storage failed: to the operator's status page (also for past incidents) */}
+            {pages.map((sv) => <React.Fragment key={sv.key}> <a href={sv.status_page}>{capitalize(t.statusPage(providerName(sv, locale)))}</a></React.Fragment>)}</p>
+          <AffectedTable x={x} byKey={byKey} name={name} t={t} />
+          {backfills.length > 0 && (
+            <div><strong>{t.inc.delivery}</strong>
+              <ul className={styles.backfill}>
+                {backfills.map((d) => <li key={d.key}>{nameOf(d.key)}{t.bf.colon}{describeBackfill(d.backfill, t)}</li>)}
+              </ul>
+            </div>
+          )}
+          {(notes.length > 0 || x.note) && (
+            <div><strong>{t.inc.notes}</strong>
+              <ul className={styles.backfill}>
+                {notes.map((d) => <li key={d.key}>{nameOf(d.key)}{t.bf.colon}{noteText(d.note, locale)}</li>)}
+                {x.note && <li>{noteText(x.note, locale)}</li>}
+              </ul>
+            </div>
+          )}
+          {(measured.length > 0 || x.manual) && (
+            <p className={styles.statLine}>{t.inc.measured}{t.bf.colon}{[...measured, x.manual && t.manual].filter(Boolean).join(' · ')}</p>
+          )}
+        </div>
+      </details>
     </li>
   );
 }

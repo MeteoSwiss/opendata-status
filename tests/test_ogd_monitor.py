@@ -266,6 +266,42 @@ class IncidentNotes(unittest.TestCase):
         self.assertEqual(incs[0]["datasets"], [{"key": "x"}, {"key": "y", "note": {"en": "Cause"}}])
         self.assertEqual(incs[1]["datasets"], [{"key": "y"}])
 
+    def with_notes(self, doc):
+        d = tempfile.TemporaryDirectory()
+        self.addCleanup(d.cleanup)
+        path = os.path.join(d.name, "incident-notes.json")
+        with open(path, "w") as f:
+            json.dump(doc, f)
+        return path
+
+    def test_texts_and_details_of_the_incident(self):
+        incs = [{"id": "i", "datasets": [{"key": "x", "details": ["50/100", "50/300"]}]}, {"id": "j", "datasets": []}]
+        m.apply_incident_notes(self.with_notes({
+            "incidents": [{"incident": "i", "title": {"en": "T"}, "cause": {"en": "C"}, "split": []}],
+            "items": [{"incident": "i", "key": "x", "details": ["50/200"]}]}), incs)
+        self.assertEqual(incs, [{"id": "i", "title": {"en": "T"}, "cause": {"en": "C"},
+                                 "datasets": [{"key": "x", "details": ["50/200"]}]}, {"id": "j", "datasets": []}])
+
+    def test_split(self):
+        ds = lambda k, a, b, sev="warn": {"key": k, "start": f"2026-12-17T{a}:00Z", "end": b and f"2026-12-17T{b}:00Z", "severity": sev}
+        path = self.with_notes({"incidents": [{"incident": "i", "split": [{"id": "n", "keys": ["b", "c"]}]}]})
+        inc = {"id": "i", "start": "2026-12-17T10:00:00Z", "end": "2026-12-17T20:00:00Z", "ongoing": False, "duration_min": 600.0,
+               "severity": "bad", "layer": "delivery", "datasets": [ds("a", "10:00", "11:00", "bad"), ds("b", "10:30", "12:00"), ds("c", "10:45", "20:00")]}
+        out = m.split_incidents(path, [inc])
+        self.assertEqual([(x["id"], x["start"][11:16], x["end"][11:16], x["duration_min"], x["severity"], x["layer"],
+                           [d["key"] for d in x["datasets"]]) for x in out],
+                         [("n", "10:30", "20:00", 570.0, "warn", "delivery", ["b", "c"]), ("i", "10:00", "11:00", 60.0, "bad", "dataset", ["a"])])
+        self.assertEqual(m.split_incidents(path, out), out)  # again: no change
+        # one part still running
+        inc = {**inc, "end": None, "ongoing": True, "datasets": inc["datasets"][:2] + [ds("c", "10:45", None)]}
+        new, old = m.split_incidents(path, [inc])
+        self.assertEqual((new["ongoing"], new["end"], new["duration_min"], old["ongoing"], old["duration_min"]),
+                         (True, None, 570.0, False, 60.0))
+
+    def test_split_without_notes(self):
+        incs = [{"id": "a", "start": "2026-12-17T10:00:00Z", "datasets": [{"key": "x"}]}]
+        self.assertEqual(m.split_incidents(None, incs), incs)
+
     def test_missing_file_is_fine(self):
         incs = [{"id": "a", "datasets": [{"key": "x"}]}]
         m.apply_incident_notes("/nonexistent/incident-notes.json", incs)
@@ -551,7 +587,7 @@ class ServiceIncidents(unittest.TestCase):
         os.unlink(f.name)
         self.assertEqual([(s["key"], s["manual"], s["note"]) for s in x["services"]], [("svc-catalog", True, {"en": "n"})])
         self.assertEqual((x["severity"], x["datasets"][0]["severity"], x["data_from"], x["data_until"]),
-                         ("warn", "warn", "2026-12-24T07:00:00Z", "2026-12-24T09:51:00Z"))
+                         ("bad", "warn", "2026-12-24T07:00:00Z", "2026-12-24T09:51:00Z"))
 
 
 class ApplyCorrections(unittest.TestCase):
