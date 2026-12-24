@@ -132,7 +132,10 @@ export function DayStrip({daily, keys, days, end, t, incidents = [], name, incid
       }
       const incs = rated ? overlapping(mine, from, to, end) : [];
       let cls = '';
-      if (incs.length) cls = incs.some((x) => x.severity === 'bad') ? 'bad' : 'warn';
+      // a service outage in the incident does not make its delayed datasets «down»
+      const severity = (x) => (!(x.services || []).length ? x.severity
+        : x.datasets.some((ds) => keys.includes(ds.key) && ds.severity === 'bad') ? 'bad' : 'warn');
+      if (incs.length) cls = incs.some((x) => severity(x) === 'bad') ? 'bad' : 'warn';
       else if (rated) cls = 'ok';
       else if (other) cls = 'pause';
       else if (first && to <= first) cls = 'pre';
@@ -141,7 +144,7 @@ export function DayStrip({daily, keys, days, end, t, incidents = [], name, incid
       else lines.push(cls === 'pause' ? t.status.pause : cls === 'pre' ? t.pre : t.noCheckDay);
       incs.slice(0, 3).forEach((x) => {
         const names = x.datasets.filter((ds) => keys.includes(ds.key)).map((ds) => name(ds.key));
-        lines.push(`${fmtSpanTz(new Date(shownStart(x)), x.end ? new Date(shownEnd(x)) : null, t, false)} · ${t.status[x.severity]} · ${names.join(', ')}`);
+        lines.push(`${fmtSpanTz(new Date(shownStart(x)), x.end ? new Date(shownEnd(x)) : null, t, false)} · ${t.status[severity(x)]} · ${names.join(', ')}`);
       });
       if (incs.length > 3) lines.push(t.moreIncidents(incs.length - 3));
       out.push({

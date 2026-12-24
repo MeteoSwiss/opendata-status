@@ -508,6 +508,52 @@ class ManualIncidents(unittest.TestCase):
         self.assertEqual(m.manual_incidents(None), [])
 
 
+class ServiceIncidents(unittest.TestCase):
+    CFG = {"items": [{"key": k, "metric": "age", "ok_max_min": 20} for k in ("a", "b", "c")],
+           "services": [{"key": "svc-catalog", "kind": "catalog", "hosts": ["data.geo.admin.ch"]},
+                        {"key": "svc-cscs-s3", "kind": "s3", "hosts": ["rgw.cscs.ch"]}]}
+
+    def built(self, *rows):
+        return m.build_incidents(self.CFG, list(rows), t("2026-12-24T12:00"))["incidents"]
+
+    def svc(self, key, *checks):
+        return [{"checked": f"2026-12-24T{c}:00Z", "key": key, "status": s,
+                 **({"detail": "endpoint: HTTP 503"} if s == "bad" else {})} for c, s in checks]
+
+    def test_service_only(self):
+        [x] = self.built(*self.svc("svc-cscs-s3", ("09:07", "ok"), ("09:22", "bad"), ("09:37", "ok")))
+        self.assertEqual((x["id"], x["layer"], x["hosts"], x["severity"], x["datasets"]),
+                         ("20261224T092200Z-svc-cscs-s3", "storage", ["rgw.cscs.ch"], "bad", []))
+        self.assertEqual([(s["key"], s["end"]) for s in x["services"]], [("svc-cscs-s3", "2026-12-24T09:37:00Z")])
+        m.set_periods([x], t("2026-12-24T12:00"))
+        self.assertNotIn("data_from", x)
+        [x] = self.built(*self.svc("svc-catalog", ("09:22", "bad")))
+        self.assertEqual((x["layer"], x["ongoing"]), ("catalog", True))
+
+    def test_unknown_is_no_outage(self):
+        self.assertEqual(self.built(*self.svc("svc-catalog", ("09:22", "unknown"))), [])
+
+    def test_with_datasets_layer_from_datasets(self):
+        [x] = self.built(*self.svc("svc-cscs-s3", ("09:22", "bad"), ("09:37", "ok")),
+                         row("a", "2026-12-24T09:22:00Z", "bad", "download_failed", "HTTP 503, rgw.cscs.ch"),
+                         row("a", "2026-12-24T09:37:00Z", "ok"))
+        self.assertEqual((x["id"][-2:], x["layer"], len(x["services"]), len(x["datasets"])), ("-a", "storage", 1, 1))
+
+    def test_outage_added_by_hand_once(self):
+        [x] = self.built(*[row("a", f"2026-12-24T{c}:00Z", s) for c, s in (("09:22", "warn"), ("09:37", "warn"), ("09:52", "ok"))])
+        doc = {"items": [{"incident": x["id"], "key": "svc-catalog", "from": "2026-12-24T07:00:00Z",
+                          "until": "2026-12-24T09:15:00Z", "text": {"en": "n"}}]}
+        with tempfile.NamedTemporaryFile("w", suffix=".json", delete=False) as f:
+            json.dump(doc, f)
+        for _ in range(2):  # also applied to archived incidents, which have it already
+            m.apply_incident_notes(f.name, [x])
+            m.set_periods([x], t("2026-12-24T12:00"))
+        os.unlink(f.name)
+        self.assertEqual([(s["key"], s["manual"], s["note"]) for s in x["services"]], [("svc-catalog", True, {"en": "n"})])
+        self.assertEqual((x["severity"], x["datasets"][0]["severity"], x["data_from"], x["data_until"]),
+                         ("warn", "warn", "2026-12-24T07:00:00Z", "2026-12-24T09:51:00Z"))
+
+
 class ApplyCorrections(unittest.TestCase):
     def test_fix_and_recount(self):
         cfg = {"items": [{"key": "a", "realtime": True}, {"key": "b"}]}

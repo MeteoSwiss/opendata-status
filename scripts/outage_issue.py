@@ -194,7 +194,9 @@ def body(o, now, realtime, run_url=None, services=None):
     else:
         x = o["incident"]
         end = o["end"] or now
-        intro = ("An incident affecting nearly all datasets points to the STAC API of the FSDI."
+        intro = ("The STAC API of the FSDI (data.geo.admin.ch) fails the service check; no dataset is affected so far."
+                 if o["kind"] == "catalog" and not x.get("datasets") else
+                 "An incident affecting nearly all datasets points to the STAC API of the FSDI."
                  if o["kind"] == "catalog" else
                  f"Real-time datasets have been down (status «ausgefallen») for more than {REALTIME_MIN} minutes.")
         lines += [
