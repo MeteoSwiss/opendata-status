@@ -74,6 +74,21 @@ function availSince(a, now) {
   return now - since < (a.days - 0.5) * 86400e3 ? since : null;
 }
 
+// Period for the title of an availability table: «since …» only if no row covers the whole period
+// (then the earliest start), else null («last 30 days»). Rows that start later than the title says
+// name their own start (sinceNote).
+function tableSince(avails, now) {
+  const starts = avails.map((a) => availSince(a, now));
+  return starts.length && starts.every(Boolean) ? new Date(Math.min(...starts)) : null;
+}
+
+function sinceNote(a, title, now, t) {
+  const own = availSince(a, now);
+  // checks of one run differ by seconds, a dataset added later by hours or days
+  if (!own || (title && own - title < 3600e3)) return null;
+  return <span className={styles.since}> ({t.inc.since(fmtSince(own, t, true))})</span>;
+}
+
 // availability figures marked provisional until config availability_provisional_until (a day in
 // Europe/Zurich, e.g. after a gap in the history); null once that day has begun
 function provisionalUntil(now) {
@@ -93,9 +108,7 @@ function fmtSince(d, t, short = false) {
 // downtime and incidents, against its target (computed in scripts/ogd_monitor.py)
 function Availability({rows, name, locale, now, t}) {
   if (!rows.length) return null;
-  // title: earliest start of the measured period over all rows
-  const starts = rows.map((r) => availSince(r.avail, now)).filter(Boolean);
-  const since = starts.length ? new Date(Math.min(...starts)) : null;
+  const since = tableSince(rows.map((r) => r.avail), now);
   // targets follow in Q1 2027 (config availability_target_pct); until then no column and no colours
   const withTarget = rows.some((r) => r.avail.target_pct !== undefined);
   const cls = (a) => (a.target_pct === undefined ? '' : a.meets_target ? styles.vOk : a.available_pct >= a.target_pct - 2 ? styles.vWarn : styles.vBad);
@@ -116,7 +129,7 @@ function Availability({rows, name, locale, now, t}) {
           <tbody>
             {rows.map(({c, avail: a}) => (
               <tr key={c.key}>
-                <td className={c.sub ? styles.availSub : undefined}>{c.doc ? <a href={docUrl(c.doc, locale)}>{name(c)}</a> : name(c)}</td>
+                <td className={c.sub ? styles.availSub : undefined}>{c.doc ? <a href={docUrl(c.doc, locale)}>{name(c)}</a> : name(c)}{sinceNote(a, since, now, t)}</td>
                 <td className={`${styles.num} ${cls(a)}`}>{pct(a.available_pct)}</td>
                 <td className={`${styles.num} ${styles.optional}`}>{pct(a.available_incl_delayed_pct)}</td>
                 <td className={styles.num}>{fmtAge(a.downtime_min, t)}</td>
@@ -140,8 +153,7 @@ function ServiceAvailability({services, now, t, locale}) {
   const list = (services || []).filter((s) => s.availability || s.status)
     .map((s) => ({...s, status_page: (cfg[s.key] || {}).status_page, provider: (cfg[s.key] || {}).provider}));
   if (!list.length) return null;
-  const starts = list.map((s) => availSince(s.availability, now)).filter(Boolean);
-  const since = starts.length ? new Date(Math.min(...starts)) : null;
+  const since = tableSince(list.map((s) => s.availability).filter(Boolean), now);
   const cols = t.svcCols;
   const svcName = (s) => (s.name && (s.name[locale] || s.name.en)) || s.key;
   return (
@@ -158,7 +170,7 @@ function ServiceAvailability({services, now, t, locale}) {
               const a = s.availability;
               return (
                 <tr key={s.key} title={s.detail || s.downloads || undefined}>
-                  <td>{svcName(s)}</td>
+                  <td>{svcName(s)}{sinceNote(a, since, now, t)}</td>
                   <td>
                     <span className={`${styles.status} ${styles[s.status] || ''}`}>{t.svcNow(t.svcStatus[s.status] || s.status, s.status === 'ok' ? s.response_ms : null)}</span>
                     {/* the operator's own status page; stressed while the service is down */}

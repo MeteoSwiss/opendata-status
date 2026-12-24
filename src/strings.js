@@ -30,7 +30,7 @@ const STRINGS = {
     loading: 'Querying the STAC API …',
     allOk: 'All monitored datasets are up to date',
     sinceFor: (d) => `for ${d}`,
-    timesNote: 'Times in UTC, local time in Switzerland in brackets.',
+    timesNote: 'Times in Swiss local time; UTC is in the details.',
     historyLink: 'All incidents since monitoring started',
     historyTitle: 'Incident history',
     historySub: (since) => `All incidents since monitoring started${since ? ` on ${since}` : ''}, newest first, by month (UTC). Built automatically from the checks every 15 minutes, like the list on the status page. There are no checks from 1 to 13 December 2026, so incidents in that period are missing (the one on 11 December was added by hand from the creation times of the images). Outages of data.geo.admin.ch and rgw.cscs.ch have been measured since 18 December 2026; the disruption of the STAC API on 17 December was added by hand.`,
@@ -51,7 +51,7 @@ const STRINGS = {
     noNew: 'No new data: ',
     notDownloadableList: 'Not downloadable: ',
     incidentsTitle: 'Incidents in the last 30 days',
-    incidentsSub: 'Disruptions, compiled automatically from the checks every 15 minutes; start and end follow from when the data were due and when they arrived, where known, otherwise from the checks (accurate to about ±15 minutes). What is likely affected is derived from what failed; it is not a confirmed cause. Outages of the services data.geo.admin.ch (STAC API) and rgw.cscs.ch (S3 storage at CSCS) are listed too, even if no dataset was affected.',
+    incidentsSub: 'Disruptions of data and services, detected automatically. Accurate to about 15 minutes.',
     noIncidents: 'No incidents.',
     ongoing: 'ongoing',
     recovered: (when) => `until ${when}`,
@@ -59,8 +59,8 @@ const STRINGS = {
     toIncident: 'Click for the incident',
     bf: {
       colon: ': ',
-      late: (u, n, rs, d) => (u === 'run' ? (n === 1 ? `run ${rs} delivered late (${d})` : `runs ${rs} delivered late (up to ${d})`)
-        : (n === 1 ? `1 image ${rs} delivered late (${d})` : `${n} images ${rs} delivered late (up to ${d})`)),
+      late: (u, n, rs, d) => (u === 'run' ? (n === 1 ? `run ${rs} delivered late (${d} after the reference time)` : `runs ${rs} delivered late (up to ${d} after the reference time)`)
+        : (n === 1 ? `1 image ${rs} delivered late (${d} after the measurement)` : `${n} images ${rs} delivered late (up to ${d} after the measurement)`)),
       incomplete: (u, n, rs, f, tot) => (n === 1 ? `run ${rs} incomplete (${f} of ${tot} files)` : `runs ${rs} incomplete`),
       missing: (u, n, rs) => (u === 'run' ? (n === 1 ? `run ${rs} missing` : `runs ${rs} missing`)
         : (n === 1 ? `1 image missing (${rs})` : `${n} images missing (${rs})`)),
@@ -68,9 +68,17 @@ const STRINGS = {
     },
     duration: 'Duration',
     layerLabel: 'Likely affected: ',
-    manual: 'entered by hand',
+    manual: 'added afterwards',
+    // incident: labels of the details, and parts of the title and summary formed automatically (incidentText.mjs)
+    inc: {
+      cause: 'Cause', causeUnknown: 'Not known.', part: 'Affected', status: 'Status', local: 'Swiss time', utc: 'UTC', delivery: 'Later delivery', measured: 'Measured', notes: 'Notes', since: (v) => `since ${v}`,
+      late: 'delayed', incomplete: 'incomplete', noCurrent: 'no current data', notAvailable: 'files not available', service: 'disrupted',
+      files: (k, n) => `Only ${k} of ${n} files were available.`,
+      delay: (d) => `Some images only became available ${d} after the measurement.`,
+      sets: (n) => `${n} datasets were affected.`,
+    },
     layers: {dataset: 'single dataset', delivery: 'data delivery of several datasets', storage: 'data storage', catalog: 'STAC API (nearly all datasets)'},
-    reasons: {no_new_data: 'no new data', late: 'latency above target', run_incomplete: 'model run incomplete', download_failed: 'file not downloadable', no_data: 'no data found', check_failed: 'STAC API error', monitor_error: 'error of the monitor (time not counted)', unknown: 'reason not recorded', service_down: 'service outage'},
+    reasons: {no_new_data: 'no new data', late: 'later than the target', run_incomplete: 'model run incomplete', download_failed: 'file not downloadable', no_data: 'no data found', check_failed: 'STAC API error', monitor_error: 'error of the monitor (time not counted)', unknown: 'reason not recorded', service_down: 'service outage'},
     delayedList: 'Delayed: ',
     unknownList: 'No current status: ',
     lead: (ok, total, when) => `${ok} of ${total} real-time datasets up to date · ${when}`,
@@ -148,6 +156,7 @@ const STRINGS = {
       'Forecast runs (ICON-CH1/-CH2, KENDA, local forecasts) only count once all their files are there; a run with gaps counts as delayed.',
       'Every 15 minutes, an automatic check also tests whether the newest file can be downloaded. The history and the availability come from this check. Your browser only reads the catalogue, when the page opens and every five minutes; without a fresh answer it shows the last check (at most one hour old), otherwise the dataset is shown in grey.',
       'In the history, each bar is one hour and the worst check counts. A group’s bar is green when all its datasets were up to date, red when none was, and orange otherwise. In the day view (30 or 90 days), each bar is one day (UTC) and takes the colour of the day’s most severe incident.',
+      'Incidents are compiled from the checks. Start and end follow from when the data were due and when they arrived, where known, otherwise from the checks. What is likely affected is derived from what failed and is not a confirmed cause. Outages of data.geo.admin.ch (STAC API) and rgw.cscs.ch (S3 storage at CSCS) are listed even if no dataset was affected. A single delayed check does not count as an incident.',
     ],
   },
   de: {
@@ -178,7 +187,7 @@ const STRINGS = {
     loading: 'STAC API wird abgefragt …',
     allOk: 'Alle überwachten Datensätze sind aktuell',
     sinceFor: (d) => `seit ${d}`,
-    timesNote: 'Zeiten in UTC, in Klammern Schweizer Lokalzeit.',
+    timesNote: 'Zeiten in Schweizer Zeit, UTC in den Details.',
     historyLink: 'Alle Vorfälle seit Messbeginn',
     historyTitle: 'Vorfall-Historie',
     historySub: (since) => `Alle Vorfälle seit Beginn der Überwachung${since ? ` am ${since}` : ''}, neueste zuerst, nach Monat (UTC). Automatisch aus den Prüfungen alle 15 Minuten gebildet, wie die Liste auf der Statusseite. Vom 1. bis 13. Dezember 2026 fehlen die Prüfungen; Vorfälle aus dieser Zeit sind nicht erfasst (den Vorfall vom 11. Dezember haben wir aus den Erstellungszeiten der Bilder von Hand nachgetragen). Ausfälle von data.geo.admin.ch und rgw.cscs.ch messen wir seit dem 18. Dezember 2026; die Störung der STAC API vom 17. Dezember haben wir von Hand nachgetragen.`,
@@ -199,7 +208,7 @@ const STRINGS = {
     noNew: 'Keine neuen Daten: ',
     notDownloadableList: 'Nicht abrufbar: ',
     incidentsTitle: 'Vorfälle der letzten 30 Tage',
-    incidentsSub: 'Störungen, automatisch aus den Prüfungen alle 15 Minuten gebildet; Beginn und Ende richten sich, wo bekannt, danach, wann die Daten fällig waren und wann sie eintrafen, sonst nach den Prüfungen (auf etwa ±15 Minuten genau). Was vermutlich betroffen ist, leitet sich aus dem ab, was versagt hat, und ist keine bestätigte Ursache. Auch Ausfälle der Dienste data.geo.admin.ch (STAC API) und rgw.cscs.ch (S3-Speicher am CSCS) sind aufgeführt, selbst wenn kein Datensatz betroffen war.',
+    incidentsSub: 'Störungen bei Daten und Diensten, automatisch erkannt. Auf etwa 15 Minuten genau.',
     noIncidents: 'Keine Vorfälle.',
     ongoing: 'andauernd',
     recovered: (when) => `bis ${when}`,
@@ -207,8 +216,8 @@ const STRINGS = {
     toIncident: 'Klicken für den Vorfall',
     bf: {
       colon: ': ',
-      late: (u, n, rs, d) => (u === 'run' ? (n === 1 ? `Lauf ${rs} verspätet nachgeliefert (${d})` : `Läufe ${rs} verspätet nachgeliefert (bis ${d})`)
-        : (n === 1 ? `1 Bild ${rs} verspätet nachgeliefert (${d})` : `${n} Bilder ${rs} verspätet nachgeliefert (bis ${d})`)),
+      late: (u, n, rs, d) => (u === 'run' ? (n === 1 ? `Lauf ${rs} verspätet nachgeliefert (${d} nach dem Referenzzeitpunkt)` : `Läufe ${rs} verspätet nachgeliefert (bis ${d} nach dem Referenzzeitpunkt)`)
+        : (n === 1 ? `1 Bild ${rs} verspätet nachgeliefert (${d} nach der Messung)` : `${n} Bilder ${rs} verspätet nachgeliefert (bis ${d} nach der Messung)`)),
       incomplete: (u, n, rs, f, tot) => (n === 1 ? `Lauf ${rs} unvollständig (${f} von ${tot} Dateien)` : `Läufe ${rs} unvollständig`),
       missing: (u, n, rs) => (u === 'run' ? (n === 1 ? `Lauf ${rs} fehlt` : `Läufe ${rs} fehlen`)
         : (n === 1 ? `1 Bild fehlt (${rs})` : `${n} Bilder fehlen (${rs})`)),
@@ -216,9 +225,17 @@ const STRINGS = {
     },
     duration: 'Dauer',
     layerLabel: 'Vermutlich betroffen: ',
-    manual: 'von Hand erfasst',
+    manual: 'nachträglich ergänzt',
+    // incident: labels of the details, and parts of the title and summary formed automatically (incidentText.mjs)
+    inc: {
+      cause: 'Ursache', causeUnknown: 'Nicht bekannt.', part: 'Betroffen', status: 'Status', local: 'Schweizer Zeit', utc: 'UTC', delivery: 'Nachlieferung', measured: 'Gemessen', notes: 'Hinweise', since: (v) => `seit ${v}`,
+      late: 'verspätet', incomplete: 'unvollständig', noCurrent: 'keine aktuellen Daten', notAvailable: 'Dateien nicht abrufbar', service: 'gestört',
+      files: (k, n) => `Es waren nur ${k} von ${n} Dateien verfügbar.`,
+      delay: (d) => `Bilder waren teils erst ${d} nach der Messung abrufbar.`,
+      sets: (n) => `${n} Datensätze waren betroffen.`,
+    },
     layers: {dataset: 'einzelner Datensatz', delivery: 'Datenlieferung mehrerer Datensätze', storage: 'Datenspeicher', catalog: 'STAC API (fast alle Datensätze)'},
-    reasons: {no_new_data: 'keine neuen Daten', late: 'Latenz über Ziel', run_incomplete: 'Modelllauf unvollständig', download_failed: 'Datei nicht abrufbar', no_data: 'keine Daten gefunden', check_failed: 'Fehler der STAC API', monitor_error: 'Fehler des Monitors (Zeit zählt nicht)', unknown: 'Grund nicht erfasst', service_down: 'Dienst gestört'},
+    reasons: {no_new_data: 'keine neuen Daten', late: 'später als das Ziel', run_incomplete: 'Modelllauf unvollständig', download_failed: 'Datei nicht abrufbar', no_data: 'keine Daten gefunden', check_failed: 'Fehler der STAC API', monitor_error: 'Fehler des Monitors (Zeit zählt nicht)', unknown: 'Grund nicht erfasst', service_down: 'Dienst gestört'},
     delayedList: 'Verzögert: ',
     unknownList: 'Kein aktueller Status: ',
     lead: (ok, total, when) => `${ok} von ${total} Echtzeit-Datensätzen aktuell · ${when}`,
@@ -296,6 +313,7 @@ const STRINGS = {
       'Prognoseläufe (ICON-CH1/-CH2, KENDA, Lokalprognosen) zählen erst, wenn alle Dateien da sind; ein Lauf mit Lücken gilt als verzögert.',
       'Alle 15 Minuten prüft ein automatischer Job zusätzlich, ob sich die neueste Datei herunterladen lässt. Aus dieser Prüfung stammen Verlauf und Verfügbarkeit. Ihr Browser liest nur den Katalog, beim Öffnen und alle fünf Minuten; fehlt eine aktuelle Antwort, zeigt er die letzte Prüfung (höchstens eine Stunde alt), sonst erscheint der Datensatz grau.',
       'Im Verlauf steht jeder Balken für eine Stunde, und es zählt die schlechteste Prüfung. Der Balken einer Gruppe ist grün, wenn alle ihre Datensätze aktuell waren, rot, wenn keiner aktuell war, sonst orange. In der Tagesansicht (30 oder 90 Tage) steht jeder Balken für einen Tag (UTC) und trägt die Farbe des schwersten Vorfalls.',
+      'Vorfälle werden aus den Prüfungen gebildet. Beginn und Ende richten sich, wo bekannt, danach, wann die Daten fällig waren und wann sie eintrafen, sonst nach den Prüfungen. Was vermutlich betroffen ist, leitet sich aus dem ab, was versagt hat, und ist keine bestätigte Ursache. Ausfälle von data.geo.admin.ch (STAC API) und rgw.cscs.ch (S3-Speicher am CSCS) sind auch aufgeführt, wenn kein Datensatz betroffen war. Eine einzelne verzögerte Prüfung zählt nicht als Vorfall.',
     ],
   },
   fr: {
@@ -326,7 +344,7 @@ const STRINGS = {
     loading: 'Interrogation de la STAC API …',
     allOk: 'Tous les jeux de données surveillés sont à jour',
     sinceFor: (d) => `depuis ${d}`,
-    timesNote: 'Heures en UTC, heure locale suisse entre parenthèses.',
+    timesNote: 'Heures en heure suisse, UTC dans les détails.',
     historyLink: 'Tous les incidents depuis le début de la surveillance',
     historyTitle: 'Historique des incidents',
     historySub: (since) => `Tous les incidents depuis le début de la surveillance${since ? ` le ${since}` : ''}, du plus récent au plus ancien, par mois (UTC). Établis automatiquement à partir des contrôles toutes les 15 minutes, comme la liste de la page de statut. Il n’y a pas de contrôles du 1er au 13 décembre 2026 ; les incidents de cette période manquent (celui du 11 décembre a été ajouté à la main d’après les heures de création des images). Les pannes de data.geo.admin.ch et de rgw.cscs.ch sont mesurées depuis le 18 décembre 2026 ; la perturbation de l’API STAC du 17 décembre a été ajoutée à la main.`,
@@ -347,7 +365,7 @@ const STRINGS = {
     noNew: 'Pas de nouvelles données : ',
     notDownloadableList: 'Non téléchargeable : ',
     incidentsTitle: 'Incidents des 30 derniers jours',
-    incidentsSub: 'Perturbations établies automatiquement à partir des vérifications toutes les 15 minutes ; le début et la fin correspondent, si possible, au moment où les données étaient attendues et à celui de leur arrivée, sinon aux vérifications (à environ ±15 minutes près). Ce qui est probablement touché est déduit de ce qui a échoué ; ce n’est pas une cause confirmée. Les pannes des services data.geo.admin.ch (API STAC) et rgw.cscs.ch (stockage S3 au CSCS) sont aussi indiquées, même si aucun jeu de données n’était touché.',
+    incidentsSub: 'Perturbations des données et des services, détectées automatiquement. Précision : environ 15 minutes.',
     noIncidents: 'Aucun incident.',
     ongoing: 'en cours',
     recovered: (when) => `jusqu’à ${when}`,
@@ -355,8 +373,8 @@ const STRINGS = {
     toIncident: 'Cliquer pour l’incident',
     bf: {
       colon: '\u00a0: ',
-      late: (u, n, rs, d) => (u === 'run' ? (n === 1 ? `run ${rs} livré en retard (${d})` : `runs ${rs} livrés en retard (jusqu’à ${d})`)
-        : (n === 1 ? `1 image ${rs} livrée en retard (${d})` : `${n} images ${rs} livrées en retard (jusqu’à ${d})`)),
+      late: (u, n, rs, d) => (u === 'run' ? (n === 1 ? `run ${rs} livré en retard (${d} après l’heure de référence)` : `runs ${rs} livrés en retard (jusqu’à ${d} après l’heure de référence)`)
+        : (n === 1 ? `1 image ${rs} livrée en retard (${d} après la mesure)` : `${n} images ${rs} livrées en retard (jusqu’à ${d} après la mesure)`)),
       incomplete: (u, n, rs, f, tot) => (n === 1 ? `run ${rs} incomplet (${f} fichiers sur ${tot})` : `runs ${rs} incomplets`),
       missing: (u, n, rs) => (u === 'run' ? (n === 1 ? `run ${rs} manquant` : `runs ${rs} manquants`)
         : (n === 1 ? `1 image manquante (${rs})` : `${n} images manquantes (${rs})`)),
@@ -364,9 +382,17 @@ const STRINGS = {
     },
     duration: 'Durée',
     layerLabel: 'Probablement touché : ',
-    manual: 'saisi à la main',
+    manual: 'ajouté après coup',
+    // incident: labels of the details, and parts of the title and summary formed automatically (incidentText.mjs)
+    inc: {
+      cause: 'Cause', causeUnknown: 'Non connue.', part: 'Touché', status: 'État', local: 'Heure suisse', utc: 'UTC', delivery: 'Livraison ultérieure', measured: 'Mesuré', notes: 'Remarques', since: (v) => `depuis le ${v}`,
+      late: 'en retard', incomplete: 'données incomplètes', noCurrent: 'pas de données actuelles', notAvailable: 'fichiers non disponibles', service: 'service perturbé',
+      files: (k, n) => `Seuls ${k} fichiers sur ${n} étaient disponibles.`,
+      delay: (d) => `Certaines images n’étaient disponibles que ${d} après la mesure.`,
+      sets: (n) => `${n} jeux de données étaient touchés.`,
+    },
     layers: {dataset: 'jeu de données isolé', delivery: 'livraison de plusieurs jeux de données', storage: 'stockage des données', catalog: 'API STAC (presque tous les jeux de données)'},
-    reasons: {no_new_data: 'pas de nouvelles données', late: 'latence au-dessus de l’objectif', run_incomplete: 'run de modèle incomplet', download_failed: 'fichier non téléchargeable', no_data: 'aucune donnée trouvée', check_failed: 'erreur de l’API STAC', monitor_error: 'erreur du moniteur (temps non compté)', unknown: 'motif non enregistré', service_down: 'service perturbé'},
+    reasons: {no_new_data: 'pas de nouvelles données', late: 'plus tard que l’objectif', run_incomplete: 'run de modèle incomplet', download_failed: 'fichier non téléchargeable', no_data: 'aucune donnée trouvée', check_failed: 'erreur de l’API STAC', monitor_error: 'erreur du moniteur (temps non compté)', unknown: 'motif non enregistré', service_down: 'service perturbé'},
     delayedList: 'En retard : ',
     unknownList: 'Pas d’état actuel : ',
     lead: (ok, total, when) => `${ok} jeux de données en temps réel sur ${total} à jour · ${when}`,
@@ -444,6 +470,7 @@ const STRINGS = {
       'Les runs de prévision (ICON-CH1/-CH2, KENDA, prévisions locales) ne comptent que lorsque tous leurs fichiers sont là ; un run incomplet est considéré comme en retard.',
       'Toutes les 15 minutes, un contrôle automatique vérifie en plus que le fichier le plus récent est téléchargeable. L’historique et la disponibilité proviennent de ce contrôle. Votre navigateur ne lit que le catalogue, à l’ouverture puis toutes les cinq minutes ; sans réponse actuelle, il affiche le dernier contrôle (d’une heure au plus), sinon le jeu de données apparaît en gris.',
       'Dans l’historique, chaque barre représente une heure et le plus mauvais contrôle l’emporte. La barre d’un groupe est verte si tous ses jeux de données étaient à jour, rouge si aucun ne l’était, orange sinon. Dans la vue par jour (30 ou 90 jours), chaque barre représente un jour (UTC) et prend la couleur de l’incident le plus grave.',
+      'Les incidents sont établis à partir des vérifications. Le début et la fin correspondent, si possible, au moment où les données étaient attendues et à celui de leur arrivée, sinon aux vérifications. Ce qui est probablement touché est déduit de ce qui a échoué ; ce n’est pas une cause confirmée. Les pannes de data.geo.admin.ch (API STAC) et de rgw.cscs.ch (stockage S3 au CSCS) sont indiquées même si aucun jeu de données n’était touché. Une seule vérification en retard ne compte pas comme incident.',
     ],
   },
   it: {
@@ -474,7 +501,7 @@ const STRINGS = {
     loading: 'Interrogazione della STAC API …',
     allOk: 'Tutti i set di dati monitorati sono aggiornati',
     sinceFor: (d) => `da ${d}`,
-    timesNote: 'Orari in UTC, tra parentesi l’ora locale svizzera.',
+    timesNote: 'Orari in ora svizzera, UTC nei dettagli.',
     historyLink: 'Tutti gli incidenti dall’inizio del monitoraggio',
     historyTitle: 'Cronologia degli incidenti',
     historySub: (since) => `Tutti gli incidenti dall’inizio del monitoraggio${since ? ` il ${since}` : ''}, dal più recente, per mese (UTC). Ricavati automaticamente dai controlli ogni 15 minuti, come l’elenco della pagina di stato. Dal 1° al 13 dicembre 2026 mancano i controlli; gli incidenti di quel periodo non sono registrati (quello dell’11 dicembre è stato aggiunto a mano in base agli orari di creazione delle immagini). Le interruzioni di data.geo.admin.ch e rgw.cscs.ch sono misurate dal 18 dicembre 2026; il disturbo dell’API STAC del 17 dicembre è stato aggiunto a mano.`,
@@ -495,7 +522,7 @@ const STRINGS = {
     noNew: 'Nessun dato nuovo: ',
     notDownloadableList: 'Non scaricabile: ',
     incidentsTitle: 'Incidenti negli ultimi 30 giorni',
-    incidentsSub: 'Disturbi ricavati automaticamente dai controlli ogni 15 minuti; inizio e fine corrispondono, se noti, al momento in cui i dati erano attesi e a quello del loro arrivo, altrimenti ai controlli (con una precisione di circa ±15 minuti). Ciò che è probabilmente interessato deriva da ciò che è fallito e non è una causa confermata. Sono indicate anche le interruzioni dei servizi data.geo.admin.ch (API STAC) e rgw.cscs.ch (archivio S3 presso il CSCS), anche se nessun set di dati era interessato.',
+    incidentsSub: 'Disturbi di dati e servizi, rilevati automaticamente. Precisione: circa 15 minuti.',
     noIncidents: 'Nessun incidente.',
     ongoing: 'in corso',
     recovered: (when) => `fino alle ${when}`,
@@ -503,8 +530,8 @@ const STRINGS = {
     toIncident: 'Clicca per l’incidente',
     bf: {
       colon: ': ',
-      late: (u, n, rs, d) => (u === 'run' ? (n === 1 ? `corsa ${rs} fornita in ritardo (${d})` : `corse ${rs} fornite in ritardo (fino a ${d})`)
-        : (n === 1 ? `1 immagine ${rs} fornita in ritardo (${d})` : `${n} immagini ${rs} fornite in ritardo (fino a ${d})`)),
+      late: (u, n, rs, d) => (u === 'run' ? (n === 1 ? `corsa ${rs} fornita in ritardo (${d} dopo l’ora di riferimento)` : `corse ${rs} fornite in ritardo (fino a ${d} dopo l’ora di riferimento)`)
+        : (n === 1 ? `1 immagine ${rs} fornita in ritardo (${d} dopo la misurazione)` : `${n} immagini ${rs} fornite in ritardo (fino a ${d} dopo la misurazione)`)),
       incomplete: (u, n, rs, f, tot) => (n === 1 ? `corsa ${rs} incompleta (${f} file su ${tot})` : `corse ${rs} incomplete`),
       missing: (u, n, rs) => (u === 'run' ? (n === 1 ? `corsa ${rs} mancante` : `corse ${rs} mancanti`)
         : (n === 1 ? `1 immagine mancante (${rs})` : `${n} immagini mancanti (${rs})`)),
@@ -512,9 +539,17 @@ const STRINGS = {
     },
     duration: 'Durata',
     layerLabel: 'Probabilmente interessato: ',
-    manual: 'inserito a mano',
+    manual: 'aggiunto a posteriori',
+    // incident: labels of the details, and parts of the title and summary formed automatically (incidentText.mjs)
+    inc: {
+      cause: 'Causa', causeUnknown: 'Non nota.', part: 'Interessato', status: 'Stato', local: 'Ora svizzera', utc: 'UTC', delivery: 'Consegna successiva', measured: 'Misurato', notes: 'Note', since: (v) => `dal ${v}`,
+      late: 'in ritardo', incomplete: 'dati incompleti', noCurrent: 'nessun dato attuale', notAvailable: 'file non disponibili', service: 'servizio perturbato',
+      files: (k, n) => `Erano disponibili solo ${k} file su ${n}.`,
+      delay: (d) => `Alcune immagini erano disponibili solo ${d} dopo la misurazione.`,
+      sets: (n) => `${n} set di dati erano interessati.`,
+    },
     layers: {dataset: 'singolo set di dati', delivery: 'fornitura di più set di dati', storage: 'archiviazione dei dati', catalog: 'API STAC (quasi tutti i set di dati)'},
-    reasons: {no_new_data: 'nessun dato nuovo', late: 'latenza oltre l’obiettivo', run_incomplete: 'corsa del modello incompleta', download_failed: 'file non scaricabile', no_data: 'nessun dato trovato', check_failed: 'errore dell’API STAC', monitor_error: 'errore del monitor (tempo non conteggiato)', unknown: 'motivo non registrato', service_down: 'servizio perturbato'},
+    reasons: {no_new_data: 'nessun dato nuovo', late: 'più tardi dell’obiettivo', run_incomplete: 'corsa del modello incompleta', download_failed: 'file non scaricabile', no_data: 'nessun dato trovato', check_failed: 'errore dell’API STAC', monitor_error: 'errore del monitor (tempo non conteggiato)', unknown: 'motivo non registrato', service_down: 'servizio perturbato'},
     delayedList: 'In ritardo: ',
     unknownList: 'Nessuno stato attuale: ',
     lead: (ok, total, when) => `${ok} di ${total} set di dati in tempo reale aggiornati · ${when}`,
@@ -592,6 +627,7 @@ const STRINGS = {
       'Le corse di previsione (ICON-CH1/-CH2, KENDA, previsioni locali) contano solo quando tutti i loro file sono presenti; una corsa incompleta è considerata in ritardo.',
       'Ogni 15 minuti un controllo automatico verifica inoltre che il file più recente sia scaricabile. Cronologia e disponibilità provengono da questo controllo. Il vostro browser legge solo il catalogo, all’apertura e poi ogni cinque minuti; senza una risposta attuale mostra l’ultimo controllo (al massimo di un’ora prima), altrimenti il set di dati appare in grigio.',
       'Nella cronologia ogni barra rappresenta un’ora e conta il controllo peggiore. La barra di un gruppo è verde se tutti i suoi set di dati erano aggiornati, rossa se nessuno lo era, altrimenti arancione. Nella vista per giorno (30 o 90 giorni) ogni barra rappresenta un giorno (UTC) e ha il colore dell’incidente più grave.',
+      'Gli incidenti sono ricavati dai controlli. Inizio e fine corrispondono, se noti, al momento in cui i dati erano attesi e a quello del loro arrivo, altrimenti ai controlli. Ciò che è probabilmente interessato deriva da ciò che è fallito e non è una causa confermata. Le interruzioni di data.geo.admin.ch (API STAC) e rgw.cscs.ch (archivio S3 presso il CSCS) sono indicate anche se nessun set di dati era interessato. Un singolo controllo in ritardo non conta come incidente.',
     ],
   },
 };

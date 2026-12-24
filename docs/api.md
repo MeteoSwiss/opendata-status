@@ -68,12 +68,13 @@ Also in `data/services.json` (`{checked, services}`).
 | `layer` | Likely layer: `dataset`, `delivery`, `storage` (with `hosts`), `catalog` – derived from what failed, not a confirmed cause |
 | `services` | Outages of the services in this incident (`svc-catalog`: data.geo.admin.ch, `svc-cscs-s3`: rgw.cscs.ch): `key`, `start`, `end`, `severity`, `checks`, `details`, `note`; `manual: true` if entered by hand. Absent if no service was down. If only a service was down, `datasets` is empty |
 | per dataset | `start`, `end`, `checks`, `reasons`, `details` (e.g. HTTP status, host) |
-| `note` | Hand-written note from `incident-notes.json` |
+| `title`, `summary`, `cause`, `note` | Texts written by hand for the incident as a whole, per language (`en`, `de`, `fr`, `it`), from `incident-notes.json`. Absent where none were written; the page then forms title and summary itself |
+| `note` (per dataset or service) | Hand-written note from `incident-notes.json` |
 | `backfill` | After recovery: which data of the gap arrived late (`late`, `max_delay_min`), incomplete or still `missing` – radar images and local forecasts. Kept after the source files have been deleted (local forecasts after 3 days, radar after 14) |
 
 **Reasons:** `no_new_data`, `late`, `run_incomplete`, `download_failed`, `no_data`, `check_failed` (error of the STAC API or a file host; recorded since 24 Nov 2026). Checks with `monitor_error` (status `unknown`) are not part of incidents.
 
-**Grouping:** failures starting within one hour of each other, or while another failure of the incident is still running, form one incident. A single delayed check is ignored. Outages of the services are grouped in the same way.
+**Grouping:** failures starting within one hour of each other, or while another failure of the incident is still running, form one incident. A single delayed check is ignored. Outages of the services are grouped in the same way. Events that only coincided are separated by hand (`split` in `incident-notes.json`), e.g. the STAC API outage and the delayed climate analyses of 17 December 2026.
 
 ## Status vocabulary
 

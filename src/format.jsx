@@ -1,5 +1,5 @@
 // Formatting of durations, times, percentages and status lines. Times are shown in Europe/Zurich,
-// except where a function says otherwise (incidents: UTC with the local time in brackets).
+// except where a function says otherwise (day and hour popups: UTC with the local time in brackets).
 import React from 'react';
 import styles from './styles.module.css';
 
@@ -63,6 +63,7 @@ export function zoneName(date, t) {
 const dayIn = (d, tz) => formatter('en-CA', {timeZone: tz}).format(new Date(d));
 
 // time or span in one time zone; the date only with withDate or where the span crosses midnight
+export const fmtSpan = (start, end, t, tz = ZONE, withDate = true) => span(start, end, t, tz, withDate);
 function span(start, end, t, tz, withDate) {
   const sameDay = !end || dayIn(start, tz) === dayIn(end, tz);
   if (!withDate && sameDay) return end ? `${fmtClock(start, t, tz)}–${fmtClock(end, t, tz)}` : fmtClock(start, t, tz);

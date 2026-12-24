@@ -1,5 +1,100 @@
 {
- "description": "Notes written by hand for datasets of incidents, e.g. the known cause. Applied on every run by scripts/ogd_monitor.py and shown on the page under the incident. incident: incident id (deep link #incident-<id>); key: dataset; text: note per language (missing languages fall back to en). Optional from / until (UTC): when the data were due and there again, where the monitor could not record it. key can also be a service (svc-catalog, svc-cscs-s3): with from and until, an outage the monitor did not record is added to the incident (severity: bad by default). Entries are also applied to archived incidents and stay in the file. manual: incidents the monitor could not record (e.g. while it did not run), entered by hand: id, severity, layer and per dataset (datasets) or service (services) key, from, until (UTC) and reasons; shown in the incident history.",
+ "description": "Notes written by hand for datasets of incidents, e.g. the known cause. Applied on every run by scripts/ogd_monitor.py and shown on the page under the incident. incident: incident id (deep link #incident-<id>); key: dataset; text: note per language (missing languages fall back to en). Optional from / until (UTC): when the data were due and there again, where the monitor could not record it. key can also be a service (svc-catalog, svc-cscs-s3): with from and until, an outage the monitor did not record is added to the incident (severity: bad by default). Entries are also applied to archived incidents and stay in the file. manual: incidents the monitor could not record (e.g. while it did not run), entered by hand: id, severity, layer and per dataset (datasets) or service (services) key, from, until (UTC) and reasons; shown in the incident history. details: replaces details of the dataset that were measured wrongly. incidents: texts for an incident as a whole (all optional, per language): title (one line), summary (what users noticed, one or two sentences), cause, note (hints on the measurement); without title and summary the page forms them itself. split: datasets or services (keys) that belong to another event and get an incident of their own (id).",
+ "incidents": [
+  {
+   "incident": "20261217T133919Z-forecasting-icon-ch1",
+   "split": [
+    {
+     "id": "20261217T142431Z-surface-derived-grid",
+     "keys": [
+      "surface-derived-grid",
+      "satellite-derived-grid"
+     ]
+    }
+   ],
+   "title": {
+    "en": "STAC API disrupted, forecasts delayed or incomplete",
+    "de": "STAC API gestört, Prognosen verspätet oder unvollständig",
+    "fr": "API STAC perturbée, prévisions en retard ou incomplètes",
+    "it": "API STAC perturbata, previsioni in ritardo o incomplete"
+   },
+   "summary": {
+    "en": "For 3 h 20 min, searches in the STAC API mostly failed. File downloads kept working.",
+    "de": "Während 3 Std. 20 Min. scheiterten Suchabfragen in der STAC API meist. Datei-Downloads funktionierten.",
+    "fr": "Pendant 3 h 20 min, les recherches dans l’API STAC ont le plus souvent échoué. Les téléchargements de fichiers fonctionnaient.",
+    "it": "Per 3 h 20 min le ricerche nell’API STAC sono per lo più fallite. I download di file funzionavano."
+   },
+   "cause": {
+    "en": "According to the FSDI, hanging database queries overloaded the database server of the STAC API.",
+    "de": "Laut BGDI überlasteten hängende Datenbankabfragen den Datenbankserver der STAC API.",
+    "fr": "Selon l’IFDG, des requêtes bloquées ont surchargé le serveur de base de données de l’API STAC.",
+    "it": "Secondo l’IFDG, query bloccate hanno sovraccaricato il server della banca dati dell’API STAC."
+   }
+  },
+  {
+   "incident": "20261217T142431Z-surface-derived-grid",
+   "title": {
+    "en": "Spatial climate analyses delayed",
+    "de": "Räumliche Klimaanalysen verspätet",
+    "fr": "Analyses climatiques spatiales en retard",
+    "it": "Analisi climatiche spaziali in ritardo"
+   },
+   "summary": {
+    "en": "No current data were available for a time. The radiation and cloud data for 16 December followed on 21 December.",
+    "de": "Zeitweise waren keine aktuellen Daten verfügbar. Die Strahlungs- und Bewölkungsdaten vom 16. Dezember folgten am 21. Dezember.",
+    "fr": "Aucune donnée actuelle n’était disponible pendant un certain temps. Les données de rayonnement et de nébulosité du 16 décembre ont suivi le 21 décembre.",
+    "it": "Per un certo tempo non erano disponibili dati aggiornati. I dati di radiazione e nuvolosità del 16 dicembre sono seguiti il 21 dicembre."
+   },
+   "cause": {
+    "en": "Radiation, clouds: input data were missing due to an incident at ECMWF (https://status.ecmwf.int). Precipitation, temperature, sunshine: not known.",
+    "de": "Strahlung, Bewölkung: Wegen eines Vorfalls beim ECMWF fehlten Eingangsdaten (https://status.ecmwf.int). Niederschlag, Temperatur, Sonne: nicht bekannt.",
+    "fr": "Rayonnement, nébulosité : des données d’entrée manquaient en raison d’un incident à l’ECMWF (https://status.ecmwf.int). Précipitations, température, ensoleillement : non connue.",
+    "it": "Radiazione, nuvolosità: mancavano dati di input a causa di un incidente presso l’ECMWF (https://status.ecmwf.int). Precipitazioni, temperatura, soleggiamento: non nota."
+   }
+  },
+  {
+   "incident": "20261215T083643Z-smn-klo",
+   "title": {
+    "en": "Radar images and station data delayed",
+    "de": "Radarbilder und Stationsdaten verspätet",
+    "fr": "Images radar et données des stations en retard",
+    "it": "Immagini radar e dati delle stazioni in ritardo"
+   },
+   "summary": {
+    "en": "Some radar images only became available 41 minutes after the measurement. Data from the ground-based stations were late as well.",
+    "de": "Radarbilder waren teils erst 41 Minuten nach der Messung abrufbar. Auch Daten der Bodenstationen kamen verspätet.",
+    "fr": "Certaines images radar n’étaient disponibles que 41 minutes après la mesure. Les données des stations au sol étaient aussi en retard.",
+    "it": "Alcune immagini radar erano disponibili solo 41 minuti dopo la misurazione. Anche i dati delle stazioni al suolo erano in ritardo."
+   },
+   "note": {
+    "en": "Also affected, but not recorded individually: the automatic weather, precipitation and tower stations (about 08:36–09:09 UTC, no check ran from 08:55 to 09:19 UTC) and radar precipitation TZC and radar hail BZC and MZC (like RZC). TZC and MZC have only been monitored since 18 December 2026; BZC was measured differently until then.",
+    "de": "Ebenfalls betroffen, aber nicht einzeln erfasst: die automatischen Wetter-, Niederschlags- und Turmstationen (etwa 08:36–09:09 UTC; von 08:55 bis 09:19 UTC lief keine Prüfung) sowie Radar Niederschlag TZC und Radar Hagel BZC und MZC (gleich wie RZC). TZC und MZC werden erst seit dem 18. Dezember 2026 überwacht, BZC wurde bis dahin anders gemessen.",
+    "fr": "Également touchés, mais non enregistrés individuellement : les stations météorologiques, pluviométriques et de tour automatiques (environ 08:36–09:09 UTC ; aucune vérification de 08:55 à 09:19 UTC) ainsi que le radar précipitations TZC et les radars grêle BZC et MZC (comme RZC). TZC et MZC ne sont surveillés que depuis le 18 décembre 2026 ; BZC était mesuré autrement jusque-là.",
+    "it": "Interessati anche, ma non registrati singolarmente: le stazioni meteorologiche, pluviometriche e su torre automatiche (circa 08:36–09:09 UTC; nessun controllo dalle 08:55 alle 09:19 UTC) nonché il radar precipitazioni TZC e i radar grandine BZC e MZC (come RZC). TZC e MZC sono monitorati solo dal 18 dicembre 2026; BZC fino ad allora era misurato diversamente."
+   }
+  },
+  {
+   "incident": "20261211T164500Z-radar-rzc",
+   "title": {
+    "en": "Radar images delayed",
+    "de": "Radarbilder verspätet",
+    "fr": "Images radar en retard",
+    "it": "Immagini radar in ritardo"
+   },
+   "summary": {
+    "en": "201 images were delivered late, by up to 5 h 20 min. No image was lost.",
+    "de": "201 Bilder trafen verspätet ein, bis zu 5 Std. 20 Min. Es ging kein Bild verloren.",
+    "fr": "201 images ont été livrées en retard, jusqu’à 5 h 20 min. Aucune image n’a été perdue.",
+    "it": "201 immagini sono state fornite in ritardo, fino a 5 h 20 min. Nessuna immagine è andata persa."
+   },
+   "note": {
+    "en": "Determined afterwards from the creation times of the images on the STAC API, because the monitor did not run from 1 to 13 December 2026. Radar hail MESHS MZC was not affected.",
+    "de": "Nachträglich aus den Erstellungszeiten der Bilder auf der STAC API bestimmt, weil der Monitor vom 1. bis 13. Dezember 2026 nicht lief. Radar Hagel MESHS MZC war nicht betroffen.",
+    "fr": "Déterminé après coup à partir des heures de création des images sur l’API STAC, car le moniteur n’a pas fonctionné du 1er au 13 décembre 2026. Le radar grêle MESHS MZC n’a pas été touché.",
+    "it": "Determinato a posteriori dagli orari di creazione delle immagini sull’API STAC, perché il monitoraggio non era attivo dal 1° al 13 dicembre 2026. Il radar grandine MESHS MZC non è stato interessato."
+   }
+  }
+ ],
  "items": [
   {
    "incident": "20261217T133919Z-forecasting-icon-ch1",
@@ -7,31 +102,24 @@
    "from": "2026-12-17T10:15:00Z",
    "until": "2026-12-17T13:35:00Z",
    "text": {
-    "en": "According to the FSDI, the STAC API answered very slowly and some requests timed out; uploads of new data could fail. In our own test, the search mostly returned error 503; file downloads were not affected. Cause: hanging database queries overloaded the database server (see status: https://docs.geo.admin.ch/page/status-page.html). Added by hand: the monitor completed no check between 10:12 and 13:39 UTC.",
-    "de": "Laut BGDI antwortete die STAC API sehr langsam, manche Anfragen brachen ab; das Hochladen neuer Daten konnte scheitern. In unserer eigenen Messung lieferte die Suche meist Fehler 503; Datei-Downloads waren nicht betroffen. Ursache: Hängende Datenbankabfragen überlasteten den Datenbankserver (siehe Status: https://docs.geo.admin.ch/page/status-page.html). Von Hand nachgetragen: Zwischen 10:12 und 13:39 UTC konnte der Monitor keine Prüfung abschliessen.",
-    "fr": "Selon l’IFDG, l’API STAC répondait très lentement et certaines requêtes expiraient ; le téléversement de nouvelles données pouvait échouer. Lors de notre propre mesure, la recherche renvoyait le plus souvent l’erreur 503 ; les téléchargements de fichiers n’étaient pas touchés. Cause : des requêtes bloquées ont surchargé le serveur de base de données (voir le statut : https://docs.geo.admin.ch/page/status-page.html). Ajouté à la main : le moniteur n’a pu terminer aucune vérification entre 10:12 et 13:39 UTC.",
-    "it": "Secondo l’IFDG, l’API STAC rispondeva molto lentamente e alcune richieste scadevano; il caricamento di nuovi dati poteva fallire. Nella nostra misurazione la ricerca restituiva per lo più l’errore 503; i download di file non erano interessati. Causa: query bloccate hanno sovraccaricato il server della banca dati (vedi stato: https://docs.geo.admin.ch/page/status-page.html). Aggiunto a mano: tra le 10:12 e le 13:39 UTC il monitoraggio non ha potuto completare alcun controllo."
-   }
-  },
-  {
-   "incident": "20261217T133919Z-forecasting-icon-ch1",
-   "key": "satellite-derived-grid",
-   "text": {
-    "en": "No updated data were available. Reason: Input data were missing due to an incident at ECMWF (see status: https://status.ecmwf.int). The data for 16 December were delivered on 21 December.",
-    "de": "Es waren keine aktualisierten Daten verfügbar. Grund: Eingangsdaten fehlten wegen eines Vorfalls beim ECMWF (siehe Status: https://status.ecmwf.int). Die Daten vom 16. Dezember wurden am 21. Dezember nachgeliefert.",
-    "fr": "Aucune donnée actualisée n’était disponible. Raison : des données d’entrée manquaient en raison d’un incident à l’ECMWF (voir le statut : https://status.ecmwf.int). Les données du 16 décembre ont été livrées le 21 décembre.",
-    "it": "Non erano disponibili dati aggiornati. Motivo: mancavano dati di input a causa di un incidente presso l’ECMWF (vedi stato: https://status.ecmwf.int). I dati del 16 dicembre sono stati forniti il 21 dicembre."
+    "en": "Answers were very slow and some requests timed out; the search mostly returned error 503. Uploads of new data could fail. Added afterwards: the monitor completed no check between 10:12 and 13:39 UTC.",
+    "de": "Antworten kamen sehr langsam, manche Abfragen brachen ab; die Suche lieferte meist Fehler 503. Das Hochladen neuer Daten konnte scheitern. Nachträglich ergänzt: Zwischen 10:12 und 13:39 UTC konnte der Monitor keine Prüfung abschliessen.",
+    "fr": "Les réponses étaient très lentes et certaines requêtes expiraient ; la recherche renvoyait le plus souvent l’erreur 503. Le téléversement de nouvelles données pouvait échouer. Ajouté après coup : le moniteur n’a pu terminer aucune vérification entre 10:12 et 13:39 UTC.",
+    "it": "Le risposte erano molto lente e alcune richieste scadevano; la ricerca restituiva per lo più l’errore 503. Il caricamento di nuovi dati poteva fallire. Aggiunto a posteriori: tra le 10:12 e le 13:39 UTC il monitoraggio non ha potuto completare alcun controllo."
    }
   },
   {
    "incident": "20261217T133919Z-forecasting-icon-ch1",
    "key": "forecasting-icon-ch1",
    "text": {
-    "en": "The run of 09 UTC was incomplete: 50 of 200 files at the last forecast horizon. The totals 100 and 300 given above were counted wrongly.",
-    "de": "Der Lauf von 09 UTC war unvollständig: 50 von 200 Dateien am letzten Vorhersagezeitpunkt. Die oben genannten Gesamtzahlen 100 und 300 waren falsch gezählt.",
-    "fr": "Le run de 09 UTC était incomplet : 50 fichiers sur 200 à la dernière échéance de prévision. Les totaux de 100 et 300 indiqués ci-dessus étaient mal comptés.",
-    "it": "La corsa delle 09 UTC era incompleta: 50 file su 200 all’ultima scadenza di previsione. I totali di 100 e 300 indicati sopra erano conteggiati in modo errato."
-   }
+    "en": "Of the 09 UTC run, only 50 of 200 files of the last forecast time were available.",
+    "de": "Vom Lauf 09 UTC waren nur 50 von 200 Dateien des letzten Vorhersagezeitpunkts verfügbar.",
+    "fr": "Du run de 09 UTC, seuls 50 fichiers sur 200 de la dernière échéance de prévision étaient disponibles.",
+    "it": "Della corsa delle 09 UTC erano disponibili solo 50 file su 200 dell’ultima scadenza di previsione."
+   },
+   "details": [
+    "50/200"
+   ]
   },
   {
    "incident": "20261218T172511Z-local-forecasting",
@@ -68,36 +156,6 @@
    "key": "local-forecasting",
    "from": "2026-11-18T08:15:00Z",
    "until": "2026-11-18T13:29:30Z"
-  },
-  {
-   "incident": "20261215T083643Z-smn-klo",
-   "key": "smn-klo",
-   "text": {
-    "en": "The automatic weather, precipitation and tower stations also delivered no new data from about 08:36 to 09:09 UTC, about 13 minutes beyond the target of 20 minutes. They are missing above because no check ran between 08:55 and 09:19 UTC.",
-    "de": "Auch die automatischen Wetter-, Niederschlags- und Turmstationen lieferten von etwa 08:36 bis 09:09 UTC keine neuen Daten, rund 13 Minuten über dem Ziel von 20 Minuten. Sie fehlen oben, weil zwischen 08:55 und 09:19 UTC keine Prüfung lief.",
-    "fr": "Les stations météorologiques, pluviométriques et de tour automatiques n’ont pas non plus livré de nouvelles données d’environ 08:36 à 09:09 UTC, soit environ 13 minutes au-delà de l’objectif de 20 minutes. Elles manquent ci-dessus, car aucune vérification n’a eu lieu entre 08:55 et 09:19 UTC.",
-    "it": "Anche le stazioni meteorologiche, pluviometriche e su torre automatiche non hanno fornito nuovi dati da circa le 08:36 alle 09:09 UTC, circa 13 minuti oltre l’obiettivo di 20 minuti. Mancano sopra perché tra le 08:55 e le 09:19 UTC non è stato eseguito alcun controllo."
-   }
-  },
-  {
-   "incident": "20261211T164500Z-radar-rzc",
-   "key": "radar-rzc",
-   "text": {
-    "en": "The monitor did not run from 1 to 13 December 2026. Determined afterwards from the creation times of the images on the STAC API: 201 images delivered late, by up to 320 minutes (5 h 20 min). No image was lost. Radar hail MESHS MZC was not affected.",
-    "de": "Vom 1. bis 13. Dezember 2026 lief der Monitor nicht. Nachträglich aus den Erstellungszeiten der Bilder auf der STAC API bestimmt: 201 Bilder verspätet geliefert, bis 320 Minuten (5 Std. 20 Min.). Es ging kein Bild verloren. Radar Hagel MESHS MZC war nicht betroffen.",
-    "fr": "Le moniteur n’a pas fonctionné du 1er au 13 décembre 2026. Déterminé après coup à partir des heures de création des images sur la STAC API : 201 images livrées en retard, jusqu’à 320 minutes (5 h 20 min). Aucune image n’a été perdue. Le radar grêle MESHS MZC n’a pas été touché.",
-    "it": "Dal 1° al 13 dicembre 2026 il monitoraggio non era attivo. Determinato a posteriori dagli orari di creazione delle immagini sulla STAC API: 201 immagini fornite in ritardo, fino a 320 minuti (5 h 20 min). Nessuna immagine è andata persa. Il radar grandine MESHS MZC non è stato interessato."
-   }
-  },
-  {
-   "incident": "20261215T083643Z-smn-klo",
-   "key": "radar-rzc",
-   "text": {
-    "en": "Radar precipitation TZC and radar hail BZC and MZC were affected in exactly the same way (8 images 08:25–09:00 UTC, up to 36 minutes late). They are missing above: TZC and MZC have only been monitored since 18 December 2026, and until then hail was measured by the age of its newest file with a target of 15 minutes.",
-    "de": "Radar Niederschlag TZC sowie Radar Hagel BZC und MZC waren genau gleich betroffen (8 Bilder 08:25–09:00 UTC, bis 36 Minuten verspätet). Sie fehlen oben: TZC und MZC werden erst seit dem 18. Dezember 2026 überwacht, und Hagel wurde bis dahin über das Alter der neusten Datei mit einem Ziel von 15 Minuten gemessen.",
-    "fr": "Le radar précipitations TZC et les radars grêle BZC et MZC ont été touchés exactement de la même manière (8 images 08:25–09:00 UTC, jusqu’à 36 minutes de retard). Ils manquent ci-dessus : TZC et MZC ne sont surveillés que depuis le 18 décembre 2026, et la grêle était mesurée jusque-là par l’âge de son fichier le plus récent, avec un objectif de 15 minutes.",
-    "it": "Il radar precipitazioni TZC e i radar grandine BZC e MZC sono stati interessati esattamente allo stesso modo (8 immagini 08:25–09:00 UTC, fino a 36 minuti di ritardo). Mancano sopra: TZC e MZC sono monitorati solo dal 18 dicembre 2026 e fino ad allora la grandine era misurata in base all’età del file più recente, con un obiettivo di 15 minuti."
-   }
   },
   {
    "incident": "20261113T133903Z-radar-rzc",
