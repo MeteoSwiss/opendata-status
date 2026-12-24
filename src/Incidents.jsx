@@ -76,15 +76,18 @@ function AffectedTable({x, byKey, name, t}) {
   };
   return (
     <div className={styles.tableWrap}>
-      <table className={styles.incTable}>
-        <thead><tr><th>{t.inc.part}</th><th>{t.inc.status}</th><th>{t.inc.local}</th><th>{t.inc.utc}</th></tr></thead>
-        <tbody>
+      {/* roles: on phones the rows are laid out as blocks, which would otherwise drop the table semantics */}
+      <table className={styles.incTable} role="table">
+        <thead role="rowgroup">
+          <tr role="row">{['part', 'status', 'local', 'utc'].map((k) => <th key={k} role="columnheader">{t.inc[k]}</th>)}</tr>
+        </thead>
+        <tbody role="rowgroup">
           {[...ongoingFirst(x.services || []), ...ongoingFirst(x.datasets)].map((d) => (
-            <tr key={d.key + d.start}>
-              <td>{partName(d.key, byKey, name)}</td>
-              <td><span className={`${styles.status} ${styles[d.severity]}`}>{t.status[d.severity]}</span></td>
-              <td>{span(d)}</td>
-              <td>{span(d, 'UTC')}</td>
+            <tr key={d.key + d.start} role="row">
+              <td role="cell">{partName(d.key, byKey, name)}</td>
+              <td role="cell"><span className={`${styles.status} ${styles[d.severity]}`}>{t.status[d.severity]}</span></td>
+              <td role="cell" data-label={t.inc.local}>{span(d)}</td>
+              <td role="cell" data-label={t.inc.utc}>{span(d, 'UTC')}</td>
             </tr>
           ))}
         </tbody>
