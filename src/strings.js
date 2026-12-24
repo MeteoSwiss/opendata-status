@@ -8,6 +8,8 @@ const STRINGS = {
     pending: 'Monitoring to follow',
     valLat: (v) => `latency ${v}`,
     valAge: (v) => `published ${v} ago`,
+    valAgeShort: (v) => `${v} ago`,
+    explain: 'What does this mean?',
     modelRun: (time) => `model run ${time}`,
     runGaps: (time, k, n) => `model run ${time} incomplete: ${k} of ${n} files at the last forecast hour`,
     notDownloadable: (host, err) => `newest file not downloadable from ${host} (${err})`,
@@ -57,6 +59,7 @@ const STRINGS = {
     recovered: (when) => `until ${when}`,
     showAll: (n) => `Show all ${n}`,
     toIncident: 'Click for the incident',
+    toIncidentLink: 'Go to the incident',
     bf: {
       colon: ': ',
       late: (u, n, rs, d) => (u === 'run' ? (n === 1 ? `run ${rs} delivered late (${d} after the reference time)` : `runs ${rs} delivered late (up to ${d} after the reference time)`)
@@ -165,6 +168,8 @@ const STRINGS = {
     pending: 'Monitoring folgt',
     valLat: (v) => `Latenz ${v}`,
     valAge: (v) => `publiziert vor ${v}`,
+    valAgeShort: (v) => `vor ${v}`,
+    explain: 'Was heisst das?',
     modelRun: (time) => `Modelllauf ${time}`,
     runGaps: (time, k, n) => `Modelllauf ${time} unvollständig: ${k} von ${n} Dateien zur letzten Vorhersagestunde`,
     notDownloadable: (host, err) => `neueste Datei nicht abrufbar von ${host} (${err})`,
@@ -214,6 +219,7 @@ const STRINGS = {
     recovered: (when) => `bis ${when}`,
     showAll: (n) => `Alle ${n} anzeigen`,
     toIncident: 'Klicken für den Vorfall',
+    toIncidentLink: 'Zum Vorfall',
     bf: {
       colon: ': ',
       late: (u, n, rs, d) => (u === 'run' ? (n === 1 ? `Lauf ${rs} verspätet nachgeliefert (${d} nach dem Referenzzeitpunkt)` : `Läufe ${rs} verspätet nachgeliefert (bis ${d} nach dem Referenzzeitpunkt)`)
@@ -322,6 +328,8 @@ const STRINGS = {
     pending: 'Surveillance à venir',
     valLat: (v) => `latence ${v}`,
     valAge: (v) => `publié il y a ${v}`,
+    valAgeShort: (v) => `il y a ${v}`,
+    explain: 'Qu’est-ce que cela signifie ?',
     modelRun: (time) => `run du modèle ${time}`,
     runGaps: (time, k, n) => `run du modèle ${time} incomplet : ${k} fichiers sur ${n} à la dernière échéance`,
     notDownloadable: (host, err) => `fichier le plus récent non téléchargeable depuis ${host} (${err})`,
@@ -371,6 +379,7 @@ const STRINGS = {
     recovered: (when) => `jusqu’à ${when}`,
     showAll: (n) => `Afficher les ${n}`,
     toIncident: 'Cliquer pour l’incident',
+    toIncidentLink: 'Voir l’incident',
     bf: {
       colon: '\u00a0: ',
       late: (u, n, rs, d) => (u === 'run' ? (n === 1 ? `run ${rs} livré en retard (${d} après l’heure de référence)` : `runs ${rs} livrés en retard (jusqu’à ${d} après l’heure de référence)`)
@@ -479,6 +488,8 @@ const STRINGS = {
     pending: 'Monitoraggio in arrivo',
     valLat: (v) => `latenza ${v}`,
     valAge: (v) => `pubblicato ${v} fa`,
+    valAgeShort: (v) => `${v} fa`,
+    explain: 'Che cosa significa?',
     modelRun: (time) => `corsa del modello ${time}`,
     runGaps: (time, k, n) => `corsa del modello ${time} incompleta: ${k} file su ${n} all’ultima scadenza`,
     notDownloadable: (host, err) => `file più recente non scaricabile da ${host} (${err})`,
@@ -528,6 +539,7 @@ const STRINGS = {
     recovered: (when) => `fino alle ${when}`,
     showAll: (n) => `Mostra tutti i ${n}`,
     toIncident: 'Clicca per l’incidente',
+    toIncidentLink: 'Vai all’incidente',
     bf: {
       colon: ': ',
       late: (u, n, rs, d) => (u === 'run' ? (n === 1 ? `corsa ${rs} fornita in ritardo (${d} dopo l’ora di riferimento)` : `corse ${rs} fornite in ritardo (fino a ${d} dopo l’ora di riferimento)`)

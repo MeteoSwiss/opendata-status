@@ -98,6 +98,8 @@ h1 { font-size: 32px; font-weight: 650; margin: 0 0 8px; letter-spacing: -0.01em
 @media (max-width: 650px) {
   .navbar { height: 3.75rem; padding: 0.5rem 0.5rem 0.5rem 0.75rem; }
   .navbar__logo { height: 2.75rem; margin-right: 0; }
+  .navbar__link { min-height: 44px; }
+  .dropdown__link { display: flex; align-items: center; min-height: 44px; font-size: 1rem; }
   /* documentation and source code are in the footer */
   .navbar__extra { display: none; }
 }

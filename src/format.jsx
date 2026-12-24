@@ -1,6 +1,6 @@
 // Formatting of durations, times, percentages and status lines. Times are shown in Europe/Zurich,
 // except where a function says otherwise (day and hour popups: UTC with the local time in brackets).
-import React from 'react';
+import React, {useEffect, useState} from 'react';
 import styles from './styles.module.css';
 
 const ZONE = 'Europe/Zurich';
@@ -27,6 +27,11 @@ export function fmtAge(min, t, ago = false) {
     return `${h} ${t.unit.h}${r ? ` ${r} ${t.unit.min}` : ''}`;
   }
   return `${Math.round(m / 1440)} ${ago ? t.unit.daysAgo : t.unit.days}`;
+}
+
+// Age for narrow screens: from two hours in full hours («3 Std.» instead of «3 Std. 23 Min.»)
+export function fmtAgeShort(min, t) {
+  return fmtAge(min >= 120 && min < 48 * 60 ? Math.round(min / 60) * 60 : min, t, true);
 }
 
 export function fmtTime(date, t, withYear = false, tz = ZONE) {
@@ -104,4 +109,29 @@ export function segments(text) {
   return text.split(' · ').map((part, i) => (
     <React.Fragment key={i}>{i > 0 && ' '}<span className={styles.seg}>{i > 0 && '· '}{part}</span></React.Fragment>
   ));
+}
+
+// Phone width, same limit as in the style sheets
+const PHONE = '(max-width: 650px)';
+function usePhone() {
+  const [phone, setPhone] = useState(() => window.matchMedia(PHONE).matches);
+  useEffect(() => {
+    const mq = window.matchMedia(PHONE);
+    const onChange = () => setPhone(mq.matches);
+    onChange();
+    mq.addEventListener('change', onChange);
+    return () => mq.removeEventListener('change', onChange);
+  }, []);
+  return phone;
+}
+
+// Explanatory text: a paragraph on wide screens, on phones closed behind «What does this mean?»
+export function Explain({className, t, children}) {
+  if (!usePhone()) return <p className={className}>{children}</p>;
+  return (
+    <details className={styles.explain}>
+      <summary>{t.explain}</summary>
+      <p className={styles.small}>{children}</p>
+    </details>
+  );
 }

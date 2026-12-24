@@ -57,6 +57,7 @@ python3 scripts/ogd_monitor.py --config config.json --data data   # one check in
 - Each dataset is queried separately, with time limits of 20 s per request and 60 s per measurement – a stalled request affects only its own dataset.
 - A live result counts for 10 min (two refresh intervals); then the latest scheduled check takes over if it is at most 60 min old. Otherwise the dataset shows «unknown» in grey – never green.
 - The page clock advances every 30 s, also without new results.
+- **Phones (up to 650 px wide)** – explanatory texts are closed behind «What does this mean?», the service table and the tables in the incidents show one block per row, and ages are shortened («3 h ago»). On touch screens a tap on a history strip opens the popup, which links to the incident; the tap selects the closest failed bar within 12 px.
 - If the scheduled check has not run for over an hour, the page says so.
 - **STAC API probe** – on load and every refresh, the browser tests three parts of the API in parallel:
 

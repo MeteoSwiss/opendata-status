@@ -7,7 +7,7 @@ import {fetchJson, measureWithDeadline, probeApi} from './stac.mjs';
 import {apiState, probeFinding} from './apiStatus.mjs';
 import {providerName, serviceForHost} from './statusPages.mjs';
 import ApiBanner from './ApiBanner';
-import {fmtAge, fmtClock, fmtTime, segments} from './format';
+import {Explain, fmtAge, fmtAgeShort, fmtClock, fmtTime, segments} from './format';
 import Strip, {DayStrip} from './Strip';
 import Incidents from './Incidents';
 
@@ -119,7 +119,7 @@ function Availability({rows, name, locale, now, t}) {
   return (
     <div className={styles.section} id="availability">
       <p className={styles.h2}>{t.availTitle(since && fmtSince(since, t))}</p>
-      <p className={`${styles.small} ${styles.sub2}`}>{t.availSub}</p>
+      <Explain className={`${styles.small} ${styles.sub2}`} t={t}>{t.availSub}</Explain>
       {provisionalUntil(now) && <p className={styles.notice} role="note">{t.availProvisional(fmtSince(provisionalUntil(now), t))}</p>}
       <div className={styles.tableWrap}>
         <table className={styles.availTable}>
@@ -159,26 +159,26 @@ function ServiceAvailability({services, now, t, locale}) {
   return (
     <div className={styles.section} id="service-availability">
       <p className={styles.h2}>{t.svcTitle(since && fmtSince(since, t))}</p>
-      <p className={`${styles.small} ${styles.sub2}`}>{t.svcSub}</p>
+      <Explain className={`${styles.small} ${styles.sub2}`} t={t}>{t.svcSub}</Explain>
       <div className={styles.tableWrap}>
-        <table className={styles.availTable}>
-          <thead>
-            <tr>{cols.map((h, i) => <th key={i} className={i > 1 ? styles.num : undefined}>{h}</th>)}</tr>
+        <table role="table" className={`${styles.availTable} ${styles.svcTable}`}>
+          <thead role="rowgroup">
+            <tr role="row">{cols.map((h, i) => <th key={i} role="columnheader" className={i > 1 ? styles.num : undefined}>{h}</th>)}</tr>
           </thead>
-          <tbody>
+          <tbody role="rowgroup">
             {list.map((s) => {
               const a = s.availability;
               return (
-                <tr key={s.key} title={s.detail || s.downloads || undefined}>
-                  <td>{svcName(s)}{sinceNote(a, since, now, t)}</td>
-                  <td>
+                <tr key={s.key} role="row" title={s.detail || s.downloads || undefined}>
+                  <td role="cell">{svcName(s)}{sinceNote(a, since, now, t)}</td>
+                  <td role="cell">
                     <span className={`${styles.status} ${styles[s.status] || ''}`}>{t.svcNow(t.svcStatus[s.status] || s.status, s.status === 'ok' ? s.response_ms : null)}</span>
                     {/* the operator's own status page; stressed while the service is down */}
                     {s.status_page && <> · <a href={s.status_page} className={s.status === 'bad' ? styles.statusPageAlert : undefined}>{t.statusPage(providerName(s, locale))}</a></>}
                   </td>
-                  <td className={styles.num}>{a ? fmtPct2(a.available_pct, t) : '–'}</td>
-                  <td className={styles.num}>{a ? fmtAge(a.downtime_min, t) : '–'}</td>
-                  <td className={styles.num}>{a ? a.incidents : '–'}</td>
+                  <td role="cell" className={styles.num} data-label={cols[2]}>{a ? fmtPct2(a.available_pct, t) : '–'}</td>
+                  <td role="cell" className={styles.num} data-label={cols[3]}>{a ? fmtAge(a.downtime_min, t) : '–'}</td>
+                  <td role="cell" className={styles.num} data-label={cols[4]}>{a ? a.incidents : '–'}</td>
                 </tr>
               );
             })}
@@ -452,9 +452,11 @@ export default function OgdMonitor({locale = 'en', dataUrl = DEFAULT_DATA_URL, r
   };
 
   // one compact entry per dataset: title, key figure and status on one line, slim strip, details below
-  const keyFigure = (r) => {
+  // short: for phones, so that the title keeps its width («vor 3 Std.» for «publiziert vor 3 Std. 23 Min.»)
+  const keyFigure = (r, short = false) => {
     if (r.c.monitoring_pending || r.value === null || r.value === undefined) return '–';
-    return r.c.metric === 'latency' ? t.valLat(fmtAge(r.value, t)) : t.valAge(fmtAge(r.value, t, true));
+    if (r.c.metric === 'latency') return t.valLat(fmtAge(r.value, t));
+    return short ? t.valAgeShort(fmtAgeShort(r.value, t)) : t.valAge(fmtAge(r.value, t, true));
   };
   const renderItem = (r) => (
       <div key={r.c.key} id={`monitor-${r.c.key}`}
@@ -465,7 +467,8 @@ export default function OgdMonitor({locale = 'en', dataUrl = DEFAULT_DATA_URL, r
             {r.c.realtime && <span className={styles.tag}>{t.realtimeTag}</span>}
           </div>
           <div className={styles.keyval}>
-            <span className={styles.figure}>{keyFigure(r)}</span>
+            <span className={`${styles.figure} ${styles.wideOnly}`}>{keyFigure(r)}</span>
+            <span className={`${styles.figure} ${styles.phoneOnly}`}>{keyFigure(r, true)}</span>
             {r.cls === 'ok'
               ? <span className={`${styles.status} ${styles.ok} ${styles.dotOnly}`} title={statusText('ok')}><span className={styles.srOnly}>{statusText('ok')}</span></span>
               : <span className={`${styles.status} ${styles[r.cls]}`}>{statusText(r.cls)}</span>}
@@ -565,7 +568,7 @@ export default function OgdMonitor({locale = 'en', dataUrl = DEFAULT_DATA_URL, r
             <span key={k}><i className={`${styles.swatch} ${styles[k]}`} />{t.legend[k]}</span>
           ))}
         </div>
-        <p className={`${styles.small} ${styles.greenMeans}`}>{t.greenMeans}</p>
+        <Explain className={`${styles.small} ${styles.greenMeans}`} t={t}>{t.greenMeans}</Explain>
         {history && history.error && !lastCheck && <p className={styles.notice}>{t.historyMissing(Boolean(liveAt))}</p>}
         {checkOverdue && <p className={styles.notice} role="status">{t.checkOverdue(fmtTime(lastCheck, t, true))}</p>}
         {days > 0 && provisionalUntil(now) && <p className={styles.notice} role="note">{t.daysProvisional(fmtSince(provisionalUntil(now), t))}</p>}

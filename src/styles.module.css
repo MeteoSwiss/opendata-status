@@ -410,3 +410,54 @@
 
 /* availability: start of the measurement where it is shorter than the period in the title */
 .since { color: var(--m-muted); white-space: nowrap; }
+
+/* ---------- phones and touch ---------- */
+.phoneOnly { display: none; }
+
+/* popup opened by a tap: its link to the incident can be tapped */
+.popTouch { pointer-events: auto; }
+.popLink { display: inline-flex; align-items: center; min-height: 44px; margin-bottom: -10px; }
+/* strips are 10 to 27 px high: larger area for the finger */
+@media (pointer: coarse) {
+  .strip { position: relative; }
+  .strip::before { content: ""; position: absolute; inset: -6px 0 -12px; }
+}
+
+/* explanatory texts, closed on phones (Explain in format.jsx) */
+.explain summary { display: flex; align-items: center; gap: 8px; min-height: 44px; font-size: 14px; color: var(--m-focus); cursor: pointer; list-style: none; }
+.explain summary::-webkit-details-marker { display: none; }
+.explain summary::before { content: ""; flex: none; width: 7px; height: 7px; margin: 0 2px; border-right: 2px solid; border-bottom: 2px solid; transform: rotate(-45deg); }
+.explain[open] summary::before { transform: rotate(45deg); }
+.explain summary:focus-visible { outline: 3px solid var(--m-focus); outline-offset: 0; }
+.explain p { margin-bottom: 12px; }
+
+@media (max-width: 650px) {
+  .wideOnly { display: none; }
+  .phoneOnly { display: inline; }
+  .viewBtn, .more { min-height: 44px; }
+  .views { margin-bottom: 20px; }
+  .overviewHead .h2 { margin-bottom: 0 !important; }
+  .h2 + .explain { margin-top: -12px; }
+
+  /* service and incident tables: one block per row instead of columns that do not fit */
+  .svcTable, .svcTable tbody, .incTable, .incTable tbody { display: block; }
+  .svcTable thead, .incTable thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+  .svcTable tr, .incTable tr { display: grid; border-bottom: 1px solid var(--m-line); }
+  .svcTable td, .incTable td { display: block; border: 0; padding: 0; }
+
+  .svcTable tr { grid-template-columns: repeat(3, auto); justify-content: space-between; gap: 8px 12px; padding: 14px 0; }
+  .svcTable td:nth-child(-n + 2) { grid-column: 1 / -1; }
+  .svcTable td:first-child { font-size: 15px; font-weight: 550; }
+  .svcTable td.num { text-align: left; font-size: 14px; }
+  .svcTable td[data-label]::before { content: attr(data-label); display: block; font-size: 12px; color: var(--m-muted); }
+
+  .incTable tr { grid-template-columns: minmax(0, 1fr) auto; gap: 2px 12px; padding: 10px 0; }
+  .incTable td:first-child { min-width: 0; font-weight: 550; }
+  .incTable td[data-label] { grid-column: 1 / -1; white-space: normal; }
+  .incTable td[data-label]::before { content: attr(data-label) ": "; color: var(--m-muted); }
+}
+
+/* smallest phones: the availability table fits without scrolling */
+@media (max-width: 340px) {
+  .availTable th, .availTable td { padding-right: 5px; font-size: 12px; }
+}

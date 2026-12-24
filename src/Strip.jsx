@@ -1,7 +1,7 @@
 // History strips: one bar per hour over the last 72 hours (Strip), or one bar per day (UTC) over the
 // last 30 or 90 days (DayStrip). Both show a popup per bar and click through to the incident behind a
 // failed bar.
-import React, {useMemo, useRef, useState} from 'react';
+import React, {useEffect, useMemo, useRef, useState} from 'react';
 import {fmtPct, fmtSpanTz} from './format';
 import {shownEnd, shownStart} from './Incidents';
 import styles from './styles.module.css';
@@ -15,16 +15,40 @@ const RANK = {pause: 0, unknown: 0, ok: 1, warn: 2, bad: 3};
 // open an incident: in the list on this page (#incident-<id>) or on the incident history page
 const open = (href) => { if (href) window.location.href = href; };
 
-// The bar itself: bins [{cls, head, lines, href}], with pointer and keyboard navigation and a popup
+// a tap selects the closest failed bar within this distance: on phones a bar is only 3 to 4 px wide
+const SNAP_PX = 12;
+
+// The bar itself: bins [{cls, head, lines, href}], with pointer and keyboard navigation and a popup.
+// Mouse: hovering shows the popup, a click opens the incident. Touch: a tap shows the popup, which
+// stays open and has a link to the incident; a tap outside closes it.
 function BinStrip({bins, label, labels, t}) {
   const [sel, setSel] = useState(-1);
+  const [touch, setTouch] = useState(false);
   const ref = useRef(null);
+  const box = useRef(null);
   const n = bins.length;
   const index = (ev) => {
     const r = ref.current.getBoundingClientRect();
     return Math.min(n - 1, Math.max(0, Math.floor(((ev.clientX - r.left) / r.width) * n)));
   };
+  const nearest = (ev) => {
+    const i = index(ev);
+    const reach = Math.floor(SNAP_PX / (ref.current.getBoundingClientRect().width / n));
+    for (let d = 0; d <= reach; d++) {
+      const hit = [i - d, i + d].find((k) => bins[k] && ['warn', 'bad'].includes(bins[k].cls));
+      if (hit !== undefined) return hit;
+    }
+    return i;
+  };
+  const openByTouch = touch && sel >= 0;
+  useEffect(() => {
+    if (!openByTouch) return undefined;
+    const close = (ev) => { if (!box.current.contains(ev.target)) setSel(-1); };
+    document.addEventListener('pointerdown', close);
+    return () => document.removeEventListener('pointerdown', close);
+  }, [openByTouch]);
   const onKey = (ev) => {
+    setTouch(false);
     if (ev.key === 'ArrowLeft') { ev.preventDefault(); setSel((s) => Math.max(0, (s < 0 ? n : s) - 1)); }
     else if (ev.key === 'ArrowRight') { ev.preventDefault(); setSel((s) => Math.min(n - 1, s < 0 ? n - 1 : s + 1)); }
     else if (ev.key === 'Escape') setSel(-1);
@@ -34,7 +58,7 @@ function BinStrip({bins, label, labels, t}) {
   const left = sel >= 0 ? `clamp(0px, calc(${((sel + 0.5) / n) * 100}% - 140px), calc(100% - 280px))` : 0;
 
   return (
-    <div className={styles.history}>
+    <div className={styles.history} ref={box}>
       <div
         ref={ref}
         className={styles.strip}
@@ -43,21 +67,32 @@ function BinStrip({bins, label, labels, t}) {
         tabIndex={0}
         aria-label={label}
         onPointerMove={(ev) => setSel(index(ev))}
-        onPointerDown={(ev) => setSel(index(ev))}
-        onClick={(ev) => { const x = bins[index(ev)]; if (x) open(x.href); }}
+        onPointerDown={(ev) => {
+          const mouse = ev.pointerType === 'mouse';
+          setTouch(!mouse);
+          // touch: wait for the tap (onClick), a finger that scrolls the page also starts here
+          if (mouse) setSel(index(ev));
+        }}
+        onPointerCancel={() => setSel(-1)}
+        onClick={(ev) => {
+          if (touch) setSel(nearest(ev));
+          else if (bins[index(ev)]) open(bins[index(ev)].href);
+        }}
         onPointerLeave={(ev) => { if (ev.pointerType === 'mouse') setSel(-1); }}
-        onFocus={() => setSel((s) => (s < 0 ? n - 1 : s))}
-        onBlur={() => setSel(-1)}
+        onFocus={() => { if (!touch) setSel((s) => (s < 0 ? n - 1 : s)); }}
+        onBlur={() => { if (!touch) setSel(-1); }}
         onKeyDown={onKey}>
         {bins.map((bin, i) => (
           <div key={i} className={[styles.bin, bin.cls && styles[bin.cls], i === sel && styles.sel].filter(Boolean).join(' ')} />
         ))}
       </div>
       {b && (
-        <div className={styles.pop} style={{left}}>
+        <div className={`${styles.pop}${touch ? ` ${styles.popTouch}` : ''}`} style={{left}}>
           <p className={styles.muted}>{b.head}</p>
           {b.lines.map((line, k) => <p key={k}>{line}</p>)}
-          {b.href && <p className={styles.toIncident}>{t.toIncident}</p>}
+          {b.href && (touch
+            ? <p><a className={styles.popLink} href={b.href} onClick={() => setSel(-1)}>{t.toIncidentLink}</a></p>
+            : <p className={styles.toIncident}>{t.toIncident}</p>)}
         </div>
       )}
       <div className={styles.labels}><span>{labels[0]}</span><span>{labels[1]}</span></div>
