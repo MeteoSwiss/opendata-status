@@ -50,9 +50,9 @@ class StacApi(unittest.TestCase):
 
 
 class Realtime(unittest.TestCase):
-    def test_realtime_dataset_down_after_45_minutes(self):
-        self.assertEqual(found([incident(40, [ds("smn", 40)])]), [])
-        f = found([incident(50, [ds("smn", 50)])])
+    def test_realtime_dataset_down_after_30_minutes(self):
+        self.assertEqual(found([incident(30, [ds("smn", 30)])]), [])
+        f = found([incident(31, [ds("smn", 31)])])
         self.assertEqual([o["kind"] for o in f], ["realtime"])
 
     def test_other_datasets_and_delays_do_not_count(self):
@@ -65,7 +65,7 @@ class Realtime(unittest.TestCase):
         self.assertIn("2 further dataset(s)", oi.body(f[0], NOW, REALTIME))
 
     def test_ended_short_episode_does_not_count(self):
-        self.assertEqual(found([incident(200, [ds("smn", 200, 40)], dur_min=40)]), [])
+        self.assertEqual(found([incident(200, [ds("smn", 200, 30)], dur_min=30)]), [])
 
 
 class Plan(unittest.TestCase):

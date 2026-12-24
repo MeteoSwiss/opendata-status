@@ -147,7 +147,7 @@ jobs:
           git commit -q -m "$msg"
           git push -q "$REPO_URL" monitor-archive
 
-      # Outages: STAC API longer than 15 minutes, real-time datasets longer than 45 minutes: open an
+      # Outages: STAC API longer than 15 minutes, real-time datasets longer than 30 minutes: open an
       # issue per outage and close it when the outage is over (scripts/outage_issue.py).
       # Never blocks the build of the page.
       - name: Issues for outages

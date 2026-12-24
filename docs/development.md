@@ -34,7 +34,7 @@
 |:--|:--|
 | `ogd_monitor.py` | Check: measures, writes history, incidents and endpoints |
 | `restore_history.py` | Restores checks from the archive missing in the history (e.g. after loss of `monitor-data`) |
-| `outage_issue.py` | Opens a GitHub issue per outage and closes it afterwards: STAC API > 15 min (label `stac-api-outage`), real-time dataset down > 45 min (label `realtime-outage`) |
+| `outage_issue.py` | Opens a GitHub issue per outage and closes it afterwards: STAC API > 15 min (label `stac-api-outage`), real-time dataset down > 30 min (label `realtime-outage`) |
 
 ## Rules that must stay in sync
 
