@@ -1,0 +1,484 @@
+{
+ "generated": "2026-12-26T23:38:27Z",
+ "check_interval_min": 15,
+ "incidents": [
+  {
+   "id": "20261225T142438Z-surface-derived-grid",
+   "start": "2026-12-25T14:24:38Z",
+   "end": "2026-12-26T12:27:20Z",
+   "ongoing": false,
+   "duration_min": 1322.7,
+   "severity": "warn",
+   "layer": "delivery",
+   "datasets": [
+    {
+     "key": "surface-derived-grid",
+     "start": "2026-12-25T14:24:38Z",
+     "end": "2026-12-26T12:27:20Z",
+     "severity": "warn",
+     "checks": 87,
+     "reasons": [
+      "no_new_data"
+     ],
+     "details": [],
+     "data_from": "2026-12-25T14:17:26Z",
+     "data_until": "2026-12-26T12:18:02Z"
+    },
+    {
+     "key": "satellite-derived-grid",
+     "start": "2026-12-25T14:24:38Z",
+     "end": "2026-12-26T12:27:20Z",
+     "severity": "warn",
+     "checks": 87,
+     "reasons": [
+      "no_new_data"
+     ],
+     "details": [],
+     "data_from": "2026-12-25T14:17:02Z",
+     "data_until": "2026-12-26T12:17:38Z"
+    }
+   ],
+   "data_from": "2026-12-25T14:17:02Z",
+   "data_until": "2026-12-26T12:18:02Z",
+   "data_duration_min": 1321.0,
+   "component_status": "degradedPerformance"
+  },
+  {
+   "id": "20261218T172511Z-local-forecasting",
+   "start": "2026-12-18T17:25:11Z",
+   "end": "2026-12-18T18:16:08Z",
+   "ongoing": false,
+   "duration_min": 51.0,
+   "severity": "warn",
+   "layer": "dataset",
+   "datasets": [
+    {
+     "key": "local-forecasting",
+     "start": "2026-12-18T17:25:11Z",
+     "end": "2026-12-18T18:16:08Z",
+     "severity": "warn",
+     "checks": 3,
+     "reasons": [
+      "run_incomplete"
+     ],
+     "details": [
+      "25/32"
+     ],
+     "data_from": "2026-12-18T17:15:00Z",
+     "data_until": "2026-12-18T18:04:18Z"
+    }
+   ],
+   "data_from": "2026-12-18T17:15:00Z",
+   "data_until": "2026-12-18T18:04:18Z",
+   "data_duration_min": 49.3,
+   "component_status": "degradedPerformance"
+  },
+  {
+   "id": "20261217T173830Z-local-forecasting",
+   "start": "2026-12-17T17:38:30Z",
+   "end": "2026-12-17T18:13:27Z",
+   "ongoing": false,
+   "duration_min": 35.0,
+   "severity": "warn",
+   "layer": "dataset",
+   "datasets": [
+    {
+     "key": "local-forecasting",
+     "start": "2026-12-17T17:38:30Z",
+     "end": "2026-12-17T18:13:27Z",
+     "severity": "warn",
+     "checks": 2,
+     "reasons": [
+      "late"
+     ],
+     "details": [],
+     "data_from": "2026-12-17T17:15:00Z",
+     "data_until": "2026-12-17T17:26:54Z"
+    }
+   ],
+   "data_from": "2026-12-17T17:15:00Z",
+   "data_until": "2026-12-17T17:26:54Z",
+   "data_duration_min": 11.9,
+   "component_status": "degradedPerformance"
+  },
+  {
+   "id": "20261217T142431Z-surface-derived-grid",
+   "start": "2026-12-17T14:24:31Z",
+   "end": "2026-12-18T12:17:36Z",
+   "ongoing": false,
+   "duration_min": 1313.1,
+   "severity": "warn",
+   "layer": "delivery",
+   "datasets": [
+    {
+     "key": "surface-derived-grid",
+     "start": "2026-12-17T14:24:31Z",
+     "end": "2026-12-17T16:38:31Z",
+     "severity": "warn",
+     "checks": 9,
+     "reasons": [
+      "no_new_data"
+     ],
+     "details": [],
+     "data_from": "2026-12-17T14:17:19Z",
+     "data_until": "2026-12-17T16:25:55Z"
+    },
+    {
+     "key": "satellite-derived-grid",
+     "start": "2026-12-17T14:24:31Z",
+     "end": "2026-12-18T12:17:36Z",
+     "severity": "warn",
+     "checks": 87,
+     "reasons": [
+      "no_new_data"
+     ],
+     "details": [],
+     "data_from": "2026-12-17T14:17:01Z",
+     "data_until": "2026-12-18T12:17:18Z"
+    }
+   ],
+   "title": {
+    "en": "Spatial climate analyses delayed",
+    "de": "Räumliche Klimaanalysen verspätet",
+    "fr": "Analyses climatiques spatiales en retard",
+    "it": "Analisi climatiche spaziali in ritardo"
+   },
+   "summary": {
+    "en": "No current data were available for a time. The radiation and cloud data for 16 December followed on 21 December.",
+    "de": "Zeitweise waren keine aktuellen Daten verfügbar. Die Strahlungs- und Bewölkungsdaten vom 16. Dezember folgten am 21. Dezember.",
+    "fr": "Aucune donnée actuelle n’était disponible pendant un certain temps. Les données de rayonnement et de nébulosité du 16 décembre ont suivi le 21 décembre.",
+    "it": "Per un certo tempo non erano disponibili dati aggiornati. I dati di radiazione e nuvolosità del 16 dicembre sono seguiti il 21 dicembre."
+   },
+   "cause": {
+    "en": "Radiation, clouds: input data were missing due to an incident at ECMWF (https://status.ecmwf.int). Precipitation, temperature, sunshine: not known.",
+    "de": "Strahlung, Bewölkung: Wegen eines Vorfalls beim ECMWF fehlten Eingangsdaten (https://status.ecmwf.int). Niederschlag, Temperatur, Sonne: nicht bekannt.",
+    "fr": "Rayonnement, nébulosité : des données d’entrée manquaient en raison d’un incident à l’ECMWF (https://status.ecmwf.int). Précipitations, température, ensoleillement : non connue.",
+    "it": "Radiazione, nuvolosità: mancavano dati di input a causa di un incidente presso l’ECMWF (https://status.ecmwf.int). Precipitazioni, temperatura, soleggiamento: non nota."
+   },
+   "data_from": "2026-12-17T14:17:01Z",
+   "data_until": "2026-12-18T12:17:18Z",
+   "data_duration_min": 1320.3,
+   "component_status": "degradedPerformance"
+  },
+  {
+   "id": "20261217T133919Z-forecasting-icon-ch1",
+   "start": "2026-12-17T13:39:19Z",
+   "end": "2026-12-17T15:12:19Z",
+   "ongoing": false,
+   "duration_min": 93.0,
+   "severity": "bad",
+   "layer": "delivery",
+   "datasets": [
+    {
+     "key": "forecasting-icon-ch1",
+     "start": "2026-12-17T13:39:19Z",
+     "end": "2026-12-17T15:12:19Z",
+     "severity": "warn",
+     "checks": 7,
+     "reasons": [
+      "run_incomplete"
+     ],
+     "details": [
+      "50/200"
+     ],
+     "note": {
+      "en": "Of the 09 UTC run, only 50 of 200 files of the last forecast time were available.",
+      "de": "Vom Lauf 09 UTC waren nur 50 von 200 Dateien des letzten Vorhersagezeitpunkts verfügbar.",
+      "fr": "Du run de 09 UTC, seuls 50 fichiers sur 200 de la dernière échéance de prévision étaient disponibles.",
+      "it": "Della corsa delle 09 UTC erano disponibili solo 50 file su 200 dell’ultima scadenza di previsione."
+     }
+    },
+    {
+     "key": "local-forecasting",
+     "start": "2026-12-17T13:39:19Z",
+     "end": "2026-12-17T14:12:39Z",
+     "severity": "warn",
+     "checks": 3,
+     "reasons": [
+      "late"
+     ],
+     "details": [],
+     "data_from": "2026-12-17T13:15:00Z",
+     "data_until": "2026-12-17T13:36:12Z"
+    }
+   ],
+   "title": {
+    "en": "STAC API disrupted, forecasts delayed or incomplete",
+    "de": "STAC API gestört, Prognosen verspätet oder unvollständig",
+    "fr": "API STAC perturbée, prévisions en retard ou incomplètes",
+    "it": "API STAC perturbata, previsioni in ritardo o incomplete"
+   },
+   "summary": {
+    "en": "For 3 h 20 min, searches in the STAC API mostly failed. File downloads kept working.",
+    "de": "Während 3 Std. 20 Min. scheiterten Suchabfragen in der STAC API meist. Datei-Downloads funktionierten.",
+    "fr": "Pendant 3 h 20 min, les recherches dans l’API STAC ont le plus souvent échoué. Les téléchargements de fichiers fonctionnaient.",
+    "it": "Per 3 h 20 min le ricerche nell’API STAC sono per lo più fallite. I download di file funzionavano."
+   },
+   "cause": {
+    "en": "According to the FSDI, hanging database queries overloaded the database server of the STAC API.",
+    "de": "Laut BGDI überlasteten hängende Datenbankabfragen den Datenbankserver der STAC API.",
+    "fr": "Selon l’IFDG, des requêtes bloquées ont surchargé le serveur de base de données de l’API STAC.",
+    "it": "Secondo l’IFDG, query bloccate hanno sovraccaricato il server della banca dati dell’API STAC."
+   },
+   "services": [
+    {
+     "key": "svc-catalog",
+     "start": "2026-12-17T10:15:00Z",
+     "end": "2026-12-17T13:35:00Z",
+     "severity": "bad",
+     "checks": 0,
+     "details": [],
+     "manual": true,
+     "note": {
+      "en": "Answers were very slow and some requests timed out; the search mostly returned error 503. Uploads of new data could fail. Added afterwards: the monitor completed no check between 10:12 and 13:39 UTC.",
+      "de": "Antworten kamen sehr langsam, manche Abfragen brachen ab; die Suche lieferte meist Fehler 503. Das Hochladen neuer Daten konnte scheitern. Nachträglich ergänzt: Zwischen 10:12 und 13:39 UTC konnte der Monitor keine Prüfung abschliessen.",
+      "fr": "Les réponses étaient très lentes et certaines requêtes expiraient ; la recherche renvoyait le plus souvent l’erreur 503. Le téléversement de nouvelles données pouvait échouer. Ajouté après coup : le moniteur n’a pu terminer aucune vérification entre 10:12 et 13:39 UTC.",
+      "it": "Le risposte erano molto lente e alcune richieste scadevano; la ricerca restituiva per lo più l’errore 503. Il caricamento di nuovi dati poteva fallire. Aggiunto a posteriori: tra le 10:12 e le 13:39 UTC il monitoraggio non ha potuto completare alcun controllo."
+     }
+    }
+   ],
+   "data_from": "2026-12-17T10:15:00Z",
+   "data_until": "2026-12-17T15:12:19Z",
+   "data_duration_min": 297.3,
+   "component_status": "partialOutage"
+  },
+  {
+   "id": "20261215T083643Z-smn-klo",
+   "start": "2026-12-15T08:36:43Z",
+   "end": "2026-12-15T09:19:38Z",
+   "ongoing": false,
+   "duration_min": 42.9,
+   "severity": "bad",
+   "layer": "delivery",
+   "datasets": [
+    {
+     "key": "smn-klo",
+     "start": "2026-12-15T08:36:43Z",
+     "end": "2026-12-15T09:19:38Z",
+     "severity": "warn",
+     "checks": 3,
+     "reasons": [
+      "late"
+     ],
+     "details": [],
+     "data_from": "2026-12-15T08:35:00Z",
+     "data_until": "2026-12-15T09:19:12Z"
+    },
+    {
+     "key": "smn-precip-win",
+     "start": "2026-12-15T08:36:43Z",
+     "end": "2026-12-15T09:19:38Z",
+     "severity": "warn",
+     "checks": 3,
+     "reasons": [
+      "late"
+     ],
+     "details": [],
+     "data_from": "2026-12-15T08:30:00Z",
+     "data_until": "2026-12-15T09:18:42Z"
+    },
+    {
+     "key": "radar-rzc",
+     "start": "2026-12-15T08:36:43Z",
+     "end": "2026-12-15T09:19:38Z",
+     "severity": "bad",
+     "checks": 3,
+     "reasons": [
+      "late",
+      "no_new_data"
+     ],
+     "details": [],
+     "backfill": {
+      "from": "2026-12-15T08:30:00Z",
+      "until": "2026-12-15T09:07:27Z",
+      "unit": "image",
+      "files_expected": 1,
+      "interval_min": 5,
+      "late": [
+       "2026-12-15T08:25:00Z",
+       "2026-12-15T08:30:00Z",
+       "2026-12-15T08:35:00Z",
+       "2026-12-15T08:40:00Z",
+       "2026-12-15T08:45:00Z",
+       "2026-12-15T08:50:00Z",
+       "2026-12-15T08:55:00Z",
+       "2026-12-15T09:00:00Z"
+      ],
+      "missing": [],
+      "incomplete": [],
+      "on_time": 2,
+      "max_delay_min": 36.3,
+      "assessed": "2026-12-26T23:40:10Z"
+     },
+     "data_from": "2026-12-15T08:30:00Z",
+     "data_until": "2026-12-15T09:07:27Z"
+    },
+    {
+     "key": "radar-cpc",
+     "start": "2026-12-15T08:55:27Z",
+     "end": "2026-12-15T09:19:38Z",
+     "severity": "bad",
+     "checks": 1,
+     "reasons": [
+      "no_new_data"
+     ],
+     "details": [],
+     "backfill": {
+      "from": "2026-12-15T08:35:00Z",
+      "until": "2026-12-15T09:07:26Z",
+      "unit": "image",
+      "files_expected": 1,
+      "interval_min": 5,
+      "late": [
+       "2026-12-15T08:25:00Z",
+       "2026-12-15T08:30:00Z",
+       "2026-12-15T08:35:00Z",
+       "2026-12-15T08:40:00Z",
+       "2026-12-15T08:45:00Z",
+       "2026-12-15T08:50:00Z",
+       "2026-12-15T08:55:00Z"
+      ],
+      "missing": [],
+      "incomplete": [],
+      "on_time": 2,
+      "max_delay_min": 41.4,
+      "assessed": "2026-12-26T23:40:10Z"
+     },
+     "data_from": "2026-12-15T08:35:00Z",
+     "data_until": "2026-12-15T09:07:26Z"
+    }
+   ],
+   "title": {
+    "en": "Radar images and station data delayed",
+    "de": "Radarbilder und Stationsdaten verspätet",
+    "fr": "Images radar et données des stations en retard",
+    "it": "Immagini radar e dati delle stazioni in ritardo"
+   },
+   "summary": {
+    "en": "Some radar images only became available 41 minutes after the measurement. Data from the ground-based stations were late as well.",
+    "de": "Radarbilder waren teils erst 41 Minuten nach der Messung abrufbar. Auch Daten der Bodenstationen kamen verspätet.",
+    "fr": "Certaines images radar n’étaient disponibles que 41 minutes après la mesure. Les données des stations au sol étaient aussi en retard.",
+    "it": "Alcune immagini radar erano disponibili solo 41 minuti dopo la misurazione. Anche i dati delle stazioni al suolo erano in ritardo."
+   },
+   "note": {
+    "en": "Also affected, but not recorded individually: the automatic weather, precipitation and tower stations (about 08:36–09:09 UTC, no check ran from 08:55 to 09:19 UTC) and radar precipitation TZC and radar hail BZC and MZC (like RZC). TZC and MZC have only been monitored since 18 December 2026; BZC was measured differently until then.",
+    "de": "Ebenfalls betroffen, aber nicht einzeln erfasst: die automatischen Wetter-, Niederschlags- und Turmstationen (etwa 08:36–09:09 UTC; von 08:55 bis 09:19 UTC lief keine Prüfung) sowie Radar Niederschlag TZC und Radar Hagel BZC und MZC (gleich wie RZC). TZC und MZC werden erst seit dem 18. Dezember 2026 überwacht, BZC wurde bis dahin anders gemessen.",
+    "fr": "Également touchés, mais non enregistrés individuellement : les stations météorologiques, pluviométriques et de tour automatiques (environ 08:36–09:09 UTC ; aucune vérification de 08:55 à 09:19 UTC) ainsi que le radar précipitations TZC et les radars grêle BZC et MZC (comme RZC). TZC et MZC ne sont surveillés que depuis le 18 décembre 2026 ; BZC était mesuré autrement jusque-là.",
+    "it": "Interessati anche, ma non registrati singolarmente: le stazioni meteorologiche, pluviometriche e su torre automatiche (circa 08:36–09:09 UTC; nessun controllo dalle 08:55 alle 09:19 UTC) nonché il radar precipitazioni TZC e i radar grandine BZC e MZC (come RZC). TZC e MZC sono monitorati solo dal 18 dicembre 2026; BZC fino ad allora era misurato diversamente."
+   },
+   "data_from": "2026-12-15T08:30:00Z",
+   "data_until": "2026-12-15T09:19:12Z",
+   "data_duration_min": 49.2,
+   "component_status": "partialOutage"
+  },
+  {
+   "id": "20261127T033855Z-smn-klo",
+   "start": "2026-11-27T03:38:55Z",
+   "end": "2026-11-27T10:14:07Z",
+   "ongoing": false,
+   "duration_min": 395.2,
+   "severity": "bad",
+   "layer": "delivery",
+   "datasets": [
+    {
+     "key": "smn-klo",
+     "start": "2026-11-27T03:38:55Z",
+     "end": "2026-11-27T08:18:29Z",
+     "severity": "bad",
+     "checks": 9,
+     "reasons": [
+      "late",
+      "no_new_data"
+     ],
+     "details": [],
+     "data_from": "2026-11-27T03:25:00Z",
+     "data_until": "2026-11-27T08:08:36Z"
+    },
+    {
+     "key": "smn-precip-win",
+     "start": "2026-11-27T03:38:55Z",
+     "end": "2026-11-27T08:18:29Z",
+     "severity": "bad",
+     "checks": 9,
+     "reasons": [
+      "late",
+      "no_new_data"
+     ],
+     "details": [],
+     "data_from": "2026-11-27T03:30:00Z",
+     "data_until": "2026-11-27T08:18:00Z"
+    },
+    {
+     "key": "smn",
+     "start": "2026-11-27T04:15:58Z",
+     "end": "2026-11-27T08:18:29Z",
+     "severity": "bad",
+     "checks": 8,
+     "reasons": [
+      "no_new_data"
+     ],
+     "details": [],
+     "data_from": "2026-11-27T03:49:16Z",
+     "data_until": "2026-11-27T08:09:17Z"
+    },
+    {
+     "key": "smn-precip",
+     "start": "2026-11-27T04:15:58Z",
+     "end": "2026-11-27T08:18:29Z",
+     "severity": "bad",
+     "checks": 8,
+     "reasons": [
+      "no_new_data"
+     ],
+     "details": [],
+     "data_from": "2026-11-27T03:47:22Z",
+     "data_until": "2026-11-27T08:18:29Z"
+    },
+    {
+     "key": "smn-tower",
+     "start": "2026-11-27T04:15:58Z",
+     "end": "2026-11-27T08:18:29Z",
+     "severity": "bad",
+     "checks": 8,
+     "reasons": [
+      "no_new_data"
+     ],
+     "details": [],
+     "data_from": "2026-11-27T03:47:22Z",
+     "data_until": "2026-11-27T08:08:05Z"
+    },
+    {
+     "key": "local-forecasting",
+     "start": "2026-11-27T05:14:50Z",
+     "end": "2026-11-27T10:14:07Z",
+     "severity": "bad",
+     "checks": 10,
+     "reasons": [
+      "no_new_data",
+      "late"
+     ],
+     "details": [],
+     "data_from": "2026-11-27T04:15:00Z",
+     "data_until": "2026-11-27T09:17:48Z"
+    },
+    {
+     "key": "pollen",
+     "start": "2026-11-27T07:16:09Z",
+     "end": "2026-11-27T08:18:29Z",
+     "severity": "bad",
+     "checks": 2,
+     "reasons": [
+      "no_new_data"
+     ],
+     "details": [],
+     "data_from": "2026-11-27T05:00:00Z",
+     "data_until": "2026-11-27T08:00:12Z"
+    }
+   ],
+   "data_from": "2026-11-27T03:25:00Z",
+   "data_until": "2026-11-27T09:17:48Z",
+   "data_duration_min": 352.8,
+   "component_status": "partialOutage"
+  }
+ ]
+}
